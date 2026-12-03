@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { SOAPNote, Prescription } from '../types';
-import { Sparkles, RefreshCw } from 'lucide-react';
+import { SOAPNote, Prescription, EncounterWorkflowStatus, UserRole } from '../types';
+import { RefreshCw } from 'lucide-react';
+import { useTranslation } from '../i18n';
 import {
   SOAPNoteHeader,
   SOAPNoteTabs,
@@ -10,25 +11,39 @@ import {
   ObjectiveSection,
   AssessmentSection,
   PlanSection,
+  EvidenceTab,
 } from './soap-note';
 
 interface SOAPNoteViewProps {
   soapNote?: SOAPNote | null;
   isGenerating?: boolean;
+  workflowStatus?: EncounterWorkflowStatus;
+  version?: number;
+  userRole?: UserRole;
   onUpdateSOAP: (updatedNote: SOAPNote) => void;
   onOpenPrintPrescription: () => void;
   onOpenFHIR?: () => void;
   onSaveEncounter: () => void;
+  onSubmitForReview?: () => void;
+  onApproveNote?: () => void;
+  onRejectNote?: () => void;
 }
 
 export const SOAPNoteView: React.FC<SOAPNoteViewProps> = ({
   soapNote,
   isGenerating = false,
+  workflowStatus,
+  version,
+  userRole = 'doctor',
   onUpdateSOAP,
   onOpenPrintPrescription,
   onOpenFHIR,
   onSaveEncounter,
+  onSubmitForReview,
+  onApproveNote,
+  onRejectNote,
 }) => {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<SOAPTabType>('all');
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [copiedEHR, setCopiedEHR] = useState<boolean>(false);
@@ -52,10 +67,10 @@ export const SOAPNoteView: React.FC<SOAPNoteViewProps> = ({
             <span className="w-2.5 h-6 bg-blue-600 rounded-full shrink-0"></span>
             <div className="flex items-center space-x-2">
               <RefreshCw className="w-4 h-4 text-blue-600 animate-spin" />
-              <h3 className="font-bold text-sm text-slate-800">Generating Clinical Bento SOAP Note...</h3>
+              <h3 className="font-bold text-sm text-slate-800">{t.soapView.generatingTitle}</h3>
             </div>
           </div>
-          <span className="badge-brand animate-pulse">Gemini 3.6 Engine</span>
+          <span className="badge-brand animate-pulse">{t.soapView.engineTag}</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -150,7 +165,7 @@ ASSESSMENT (A):
 
 PLAN (P):
 - Prescriptions:
-${p.prescriptions?.map((rx) => `  * ${rx.medication} ${rx.dosage} - ${rx.frequency} (${rx.instructions})`).join('\n') || '  None prescribed'}
+${p.prescriptions?.map((rx) => `  * ${rx.medication} ${rx.dosage} - ${rx.frequency}${rx.duration ? ` x ${rx.duration}` : ''} (${rx.instructions})`).join('\n') || '  None prescribed'}
 - Diagnostic Tests Ordered: ${p.diagnostic_tests_ordered?.join(', ') || 'None'}
 - Patient Education: ${p.patient_education}
 - Follow-up: ${p.follow_up}
@@ -239,6 +254,9 @@ BILLING CODES:
         copiedEHR={copiedEHR}
         isReadingAloud={isReadingAloud}
         documentationConfidence={editedNote.documentation_confidence}
+        workflowStatus={workflowStatus || editedNote.workflow_status || 'draft'}
+        version={version ?? editedNote.version}
+        userRole={userRole}
         onEdit={() => setIsEditing(true)}
         onSaveEdits={handleSaveEdits}
         onCancelEdits={handleCancelEdits}
@@ -247,14 +265,20 @@ BILLING CODES:
         onOpenPrintPrescription={onOpenPrintPrescription}
         onOpenFHIR={onOpenFHIR}
         onSaveEncounter={onSaveEncounter}
+        onSubmitForReview={onSubmitForReview}
+        onApproveNote={onApproveNote}
+        onRejectNote={onRejectNote}
       />
 
       {/* Navigation Filter Tabs */}
-      <SOAPNoteTabs activeTab={activeTab} onSelectTab={setActiveTab} />
+      <SOAPNoteTabs
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        evidenceCount={editedNote.evidence_spans?.length || 0}
+      />
 
       {/* Main SOAP Content Grid */}
       <div id="soap-content-container" className="p-5 space-y-5 text-xs sm:text-sm">
-        {/* SUBJECTIVE (S) */}
         {(activeTab === 'all' || activeTab === 'subjective') && (
           <SubjectiveSection
             subjective={editedNote.subjective}
@@ -266,7 +290,6 @@ BILLING CODES:
           />
         )}
 
-        {/* OBJECTIVE (O) */}
         {(activeTab === 'all' || activeTab === 'objective') && (
           <ObjectiveSection
             objective={editedNote.objective}
@@ -278,7 +301,6 @@ BILLING CODES:
           />
         )}
 
-        {/* ASSESSMENT (A) */}
         {(activeTab === 'all' || activeTab === 'assessment') && (
           <AssessmentSection
             assessment={editedNote.assessment}
@@ -290,7 +312,6 @@ BILLING CODES:
           />
         )}
 
-        {/* PLAN (P) */}
         {(activeTab === 'all' || activeTab === 'plan') && (
           <PlanSection
             plan={editedNote.plan}
@@ -303,6 +324,10 @@ BILLING CODES:
             onAddPrescription={addPrescriptionRow}
             onRemovePrescription={removePrescriptionRow}
           />
+        )}
+
+        {(activeTab === 'all' || activeTab === 'evidence') && (
+          <EvidenceTab evidenceSpans={editedNote.evidence_spans} />
         )}
       </div>
     </div>

@@ -89,7 +89,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchWorkstation })
             </h1>
 
             <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed font-normal">
-              Turn unstructured doctor-patient consultation dictations into verified SOAP notes, ICD-10/CPT billing codes, and real-time drug safety alerts in under 2 minutes.
+              Turn unstructured doctor-patient consultation dictations into structured AI SOAP drafts, ICD-10/CPT coding suggestions, and real-time drug safety alerts pending clinician sign-off.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
@@ -201,7 +201,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchWorkstation })
               <span className="badge-brand bg-blue-900/50 text-blue-300 border-blue-700">Interactive Workstation View</span>
             </div>
 
-            {/* Bento Visual Preview */}
+            {/* Clinical Structured Preview */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div className="bg-slate-850 bg-slate-800/60 border border-slate-700/60 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between text-xs text-blue-400 font-bold">
@@ -216,8 +216,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchWorkstation })
 
               <div className="bg-slate-850 bg-slate-800/60 border border-slate-700/60 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between text-xs text-emerald-400 font-bold">
-                  <span>2. Verified Bento SOAP Note</span>
-                  <span className="text-[10px] text-slate-400">Gemini 3.6 Flash Engine</span>
+                  <span>2. Evidence-Linked SOAP Draft</span>
+                  <span className="text-[10px] text-slate-400">Online Clinical AI Pipeline</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="bg-slate-900 border border-blue-500/30 p-2.5 rounded-xl text-xs">
@@ -245,7 +245,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchWorkstation })
                 onClick={onLaunchWorkstation}
                 className="btn-primary py-2.5 px-6 text-xs font-bold shadow-xs inline-flex items-center space-x-2"
               >
-                <span>Launch Workstation to Test All 5 Scenarios</span>
+                <span>Launch Workstation to Test All 6 Scenarios</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -280,15 +280,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchWorkstation })
                   </li>
                   <li className="flex items-start space-x-2">
                     <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>5 pre-loaded clinical scenarios</span>
+                    <span>6 pre-loaded clinical scenarios</span>
                   </li>
                   <li className="flex items-start space-x-2">
                     <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>Standard Gemini 3.6 Flash SOAP generation</span>
+                    <span>Online Clinical AI SOAP draft generation</span>
                   </li>
                   <li className="flex items-start space-x-2">
                     <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>LocalStorage encounter history</span>
+                    <span>Server-backed encounter history</span>
                   </li>
                   <li className="flex items-start space-x-2">
                     <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />

@@ -1,13 +1,21 @@
 import React from 'react';
+import { useTranslation } from '../../i18n';
 
-export type SOAPTabType = 'all' | 'subjective' | 'objective' | 'assessment' | 'plan';
+export type SOAPTabType = 'all' | 'subjective' | 'objective' | 'assessment' | 'plan' | 'evidence';
 
 interface SOAPNoteTabsProps {
   activeTab: SOAPTabType;
   onSelectTab: (tab: SOAPTabType) => void;
+  evidenceCount?: number;
 }
 
-export const SOAPNoteTabs: React.FC<SOAPNoteTabsProps> = ({ activeTab, onSelectTab }) => {
+export const SOAPNoteTabs: React.FC<SOAPNoteTabsProps> = ({
+  activeTab,
+  onSelectTab,
+  evidenceCount = 0,
+}) => {
+  const { t } = useTranslation();
+
   return (
     <div id="soap-tabs-bar" className="px-5 py-3 bg-slate-50 border-b border-slate-100 flex items-center space-x-2 text-xs overflow-x-auto">
       <button
@@ -18,7 +26,7 @@ export const SOAPNoteTabs: React.FC<SOAPNoteTabsProps> = ({ activeTab, onSelectT
             : 'bg-white text-slate-600 hover:bg-slate-100 border-slate-200'
         }`}
       >
-        Full SOAP Note
+        {t.soapView.tabAll}
       </button>
       <button
         onClick={() => onSelectTab('subjective')}
@@ -28,7 +36,7 @@ export const SOAPNoteTabs: React.FC<SOAPNoteTabsProps> = ({ activeTab, onSelectT
             : 'bg-white text-slate-600 hover:bg-slate-100 border-slate-200'
         }`}
       >
-        S - Subjective
+        {t.soapView.tabSubjective}
       </button>
       <button
         onClick={() => onSelectTab('objective')}
@@ -38,7 +46,7 @@ export const SOAPNoteTabs: React.FC<SOAPNoteTabsProps> = ({ activeTab, onSelectT
             : 'bg-white text-slate-600 hover:bg-slate-100 border-slate-200'
         }`}
       >
-        O - Objective
+        {t.soapView.tabObjective}
       </button>
       <button
         onClick={() => onSelectTab('assessment')}
@@ -48,17 +56,27 @@ export const SOAPNoteTabs: React.FC<SOAPNoteTabsProps> = ({ activeTab, onSelectT
             : 'bg-white text-slate-600 hover:bg-slate-100 border-slate-200'
         }`}
       >
-        A - Assessment
+        {t.soapView.tabAssessment}
       </button>
       <button
         onClick={() => onSelectTab('plan')}
         className={`px-3.5 py-1.5 rounded-xl font-bold cursor-pointer transition-all border ${
           activeTab === 'plan'
-            ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+            ? 'bg-teal-700 text-white border-teal-700 shadow-xs'
             : 'bg-white text-slate-600 hover:bg-slate-100 border-slate-200'
         }`}
       >
-        P - Plan
+        {t.soapView.tabPlan}
+      </button>
+      <button
+        onClick={() => onSelectTab('evidence')}
+        className={`px-3.5 py-1.5 rounded-xl font-bold cursor-pointer transition-all border ${
+          activeTab === 'evidence'
+            ? 'bg-slate-800 text-white border-slate-800 shadow-xs'
+            : 'bg-white text-slate-600 hover:bg-slate-100 border-slate-200'
+        }`}
+      >
+        {t.soapView.tabEvidence} {evidenceCount > 0 ? `(${evidenceCount})` : ''}
       </button>
     </div>
   );

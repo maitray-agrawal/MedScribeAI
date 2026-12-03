@@ -247,27 +247,31 @@ export class VerificationService {
           target.verificationStatus = 'contradicted';
         }
       }
-      await this.store.recordModelRun({
-        encounterId: input.encounterId,
-        stage: 'verify',
-        adapterName: 'FaithfulnessVerifierAdapter',
-        modelId: sec.modelId,
-        checkpointVersion: null,
-        promptVersion: null,
-        latencyMs: sec.latencyMs,
-        status: 'ok',
-      });
+      if (input.encounterId && input.encounterId !== 'standalone') {
+        await this.store.recordModelRun({
+          encounterId: input.encounterId,
+          stage: 'verify',
+          adapterName: 'FaithfulnessVerifierAdapter',
+          modelId: sec.modelId,
+          checkpointVersion: null,
+          promptVersion: null,
+          latencyMs: sec.latencyMs,
+          status: 'ok',
+        });
+      }
     } catch {
-      await this.store.recordModelRun({
-        encounterId: input.encounterId,
-        stage: 'verify',
-        adapterName: 'FaithfulnessVerifierAdapter',
-        modelId: 'secondary-verifier-skipped',
-        checkpointVersion: null,
-        promptVersion: null,
-        latencyMs: Date.now() - secStart,
-        status: 'skipped',
-      });
+      if (input.encounterId && input.encounterId !== 'standalone') {
+        await this.store.recordModelRun({
+          encounterId: input.encounterId,
+          stage: 'verify',
+          adapterName: 'FaithfulnessVerifierAdapter',
+          modelId: 'secondary-verifier-skipped',
+          checkpointVersion: null,
+          promptVersion: null,
+          latencyMs: Date.now() - secStart,
+          status: 'skipped',
+        });
+      }
     }
 
     // 3. Deterministic Drug Safety Engine

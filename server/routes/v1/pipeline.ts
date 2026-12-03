@@ -48,7 +48,10 @@ export function createPipelineRouter(
         const body = parseBody(TranscribeRequestSchema, req.body);
         const transcript = await transcriptionService.createTranscript(
           req.params.encounterId,
-          body,
+          {
+            ...body,
+            languageHint: body.languageHint ?? body.language,
+          },
           req.auth!,
           req.ip
         );

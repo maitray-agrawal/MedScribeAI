@@ -74,6 +74,7 @@ export const TranscribeRequestSchema = z
     audioBase64: z.string().max(35000000).optional(),
     audioMimeType: z.string().max(120).optional(),
     languageHint: z.string().max(20).optional(),
+    language: z.string().max(20).optional(),
   })
   .refine(
     (d) => Boolean((d.manualText && d.manualText.trim()) || d.audioAssetId || (d.audioBase64 && d.audioBase64.trim())),

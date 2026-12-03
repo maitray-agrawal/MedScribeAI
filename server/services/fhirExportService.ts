@@ -29,9 +29,27 @@ export class FhirExportService {
       }
     }
 
-    const version = await this.store.getNoteVersion(versionId);
+    let version = null;
+    if (versionId === 'latest') {
+      const versions = await this.store.listNoteVersions(encounter.id);
+      version =
+        versions.length > 0
+          ? [...versions].sort((a, b) => b.versionNumber - a.versionNumber)[0]
+          : null;
+    } else {
+      version = await this.store.getNoteVersion(versionId);
+    }
+
     if (!version || version.encounterId !== encounter.id) {
       throw new HttpError(404, 'Note version not found for encounter', 'VALIDATION_ERROR');
+    }
+
+    if (version.status !== 'approved') {
+      throw new HttpError(
+        409,
+        'Only doctor-approved note versions can be exported to FHIR R4',
+        'NOT_APPROVED'
+      );
     }
 
     const [patient, clinic, billingSuggestions] = await Promise.all([

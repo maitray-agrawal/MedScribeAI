@@ -29,6 +29,7 @@ import { createApprovalsRouter } from './routes/v1/approvals';
 import { createAuditRouter } from './routes/v1/audit';
 import { createAuthRouter } from './routes/v1/auth';
 import { createClinicsRouter } from './routes/v1/clinics';
+import { createCompatRouter } from './routes/v1/compat';
 import { createEncountersRouter } from './routes/v1/encounters';
 import { createExportsRouter } from './routes/v1/exports';
 import { createPatientsRouter } from './routes/v1/patients';
@@ -72,6 +73,15 @@ export function createApp(overrides: AppOverrides = {}): {
   const geminiAdapter =
     overrides.geminiAdapter || new GeminiSOAPGeneratorAdapter(config.geminiApiKey, config.geminiModel);
 
+  const asrAdapter = overrides.asrAdapter || adapters.asr;
+  const langIdAdapter = overrides.langIdAdapter || adapters.langId;
+  const postprocessorAdapter = overrides.postprocessorAdapter || adapters.postprocessor;
+  const ieAdapter = overrides.ieAdapter || adapters.ie;
+  const normalizerAdapter = overrides.normalizerAdapter || adapters.normalizer;
+  const qwenSoapAdapter =
+    (overrides.qwenSoapAdapter as typeof adapters.qwenSoap) || adapters.qwenSoap;
+  const verifierAdapter = overrides.verifierAdapter || adapters.verifier;
+
   const auditService = new AuditService(store);
   const authService = new AuthService(config, store, auditService);
   const patientsService = new PatientsService(store, auditService);
@@ -79,26 +89,19 @@ export function createApp(overrides: AppOverrides = {}): {
   const transcriptionService = new TranscriptionService(
     config,
     store,
-    overrides.asrAdapter || adapters.asr,
-    overrides.langIdAdapter || adapters.langId,
-    overrides.postprocessorAdapter || adapters.postprocessor,
+    asrAdapter,
+    langIdAdapter,
+    postprocessorAdapter,
     auditService
   );
-  const extractionService = new ExtractionService(
-    store,
-    overrides.ieAdapter || adapters.ie,
-    overrides.normalizerAdapter || adapters.normalizer
-  );
+  const extractionService = new ExtractionService(store, ieAdapter, normalizerAdapter);
   const soapDraftingService = new SoapDraftingService(
     config,
     store,
     geminiAdapter,
-    (overrides.qwenSoapAdapter as typeof adapters.qwenSoap) || adapters.qwenSoap
+    qwenSoapAdapter
   );
-  const verificationService = new VerificationService(
-    store,
-    overrides.verifierAdapter || adapters.verifier
-  );
+  const verificationService = new VerificationService(store, verifierAdapter);
   const orchestrator = new PipelineOrchestrator(
     store,
     extractionService,
@@ -128,6 +131,8 @@ export function createApp(overrides: AppOverrides = {}): {
   const audioJsonParser = express.json({ limit: config.audioJsonLimit });
   app.use('/api/medscribe/generate', audioJsonParser);
   app.use('/api/v1/encounters/:encounterId/transcribe', audioJsonParser);
+  app.use('/api/v1/audio/transcribe', audioJsonParser);
+  app.use('/api/v1/soap/draft', audioJsonParser);
 
   // All other JSON endpoints use strict compact limit (default 1mb)
   app.use(express.json({ limit: config.jsonBodyLimit }));
@@ -145,6 +150,24 @@ export function createApp(overrides: AppOverrides = {}): {
   app.use(createApprovalsRouter(approvalsService, authMw));
   app.use(createExportsRouter(fhirExportService, authMw));
   app.use(createAuditRouter(auditService, authMw));
+  app.use(
+    createCompatRouter({
+      config,
+      store,
+      authMw,
+      asrAdapter,
+      langIdAdapter,
+      postprocessorAdapter,
+      ieAdapter,
+      normalizerAdapter,
+      extractionService,
+      geminiAdapter,
+      qwenAdapter: qwenSoapAdapter,
+      verificationService,
+      approvalsService,
+      auditService,
+    })
+  );
 
   // JSON 404 for unknown /api/* routes (before any SPA static fallback)
   app.use('/api', (req, res) => {

@@ -392,6 +392,27 @@ export class PgClinicalStore implements ClinicalStore {
     return res.rows[0] ? this.mapEncounter(res.rows[0]) : null;
   }
 
+  async deleteEncounter(encounterId: string): Promise<boolean> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('UPDATE encounters SET current_version_id = NULL WHERE id = $1', [
+        encounterId,
+      ]);
+      await client.query('UPDATE soap_note_versions SET parent_version_id = NULL WHERE encounter_id = $1', [
+        encounterId,
+      ]);
+      const res = await client.query('DELETE FROM encounters WHERE id = $1', [encounterId]);
+      await client.query('COMMIT');
+      return (res.rowCount ?? 0) > 0;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
   async createAudioAsset(input: {
     encounterId: string;
     storageKey: string;

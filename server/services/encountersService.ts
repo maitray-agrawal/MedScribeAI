@@ -105,4 +105,39 @@ export class EncountersService {
       billingSuggestions,
     };
   }
+
+  async deleteEncounter(
+    encounterId: string,
+    actor: SessionClaims,
+    clientIp?: string
+  ): Promise<void> {
+    const encounter = await this.getAuthorizedEncounter(encounterId, actor);
+    const versions = await this.store.listNoteVersions(encounter.id);
+    if (
+      encounter.status === 'approved' ||
+      versions.some((v) => v.status === 'approved')
+    ) {
+      throw new HttpError(
+        409,
+        'Cannot delete an encounter that has an approved clinical note.',
+        'STALE_VERSION'
+      );
+    }
+
+    const deleted = await this.store.deleteEncounter(encounter.id);
+    if (!deleted) {
+      throw new HttpError(404, 'Encounter not found', 'VALIDATION_ERROR');
+    }
+
+    await this.audit.log({
+      clinicId: encounter.clinicId,
+      actorUserId: actor.sub,
+      actorRole: actor.role,
+      action: 'encounter.deleted',
+      resourceType: 'encounter',
+      resourceId: encounter.id,
+      metadata: { status: encounter.status },
+      clientIp,
+    });
+  }
 }

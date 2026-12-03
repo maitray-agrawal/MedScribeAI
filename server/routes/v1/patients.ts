@@ -33,7 +33,14 @@ export function createPatientsRouter(
     async (req: AuthenticatedRequest, res, next) => {
       try {
         authMw.assertClinicAccess(req, req.params.clinicId);
-        const body = parseBody(PatientCreateSchema, req.body);
+        const raw =
+          req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+        const normalizedBody = {
+          ...raw,
+          fullName: raw.fullName ?? raw.name,
+          dobOrAge: raw.dobOrAge ?? (raw.age !== undefined ? String(raw.age) : undefined),
+        };
+        const body = parseBody(PatientCreateSchema, normalizedBody);
         const patient = await patientsService.create(
           req.params.clinicId,
           { ...body, dobOrAge: String(body.dobOrAge) },

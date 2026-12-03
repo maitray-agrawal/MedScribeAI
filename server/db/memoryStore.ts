@@ -310,6 +310,27 @@ export class MemoryClinicalStore implements ClinicalStore {
     return { ...updated };
   }
 
+  async deleteEncounter(encounterId: string): Promise<boolean> {
+    if (!this.encounters.has(encounterId)) return false;
+    this.encounters.delete(encounterId);
+    for (const [id, asset] of this.audioAssets.entries()) {
+      if (asset.encounterId === encounterId) this.audioAssets.delete(id);
+    }
+    for (const [id, tr] of this.transcripts.entries()) {
+      if (tr.encounterId === encounterId) this.transcripts.delete(id);
+    }
+    for (const [id, ver] of this.versions.entries()) {
+      if (ver.encounterId === encounterId) {
+        this.versions.delete(id);
+        this.evidenceSpans.delete(id);
+        this.safetyAlerts.delete(id);
+        this.billingSuggestions.delete(id);
+      }
+    }
+    this.noteApprovals = this.noteApprovals.filter((a) => a.encounterId !== encounterId);
+    return true;
+  }
+
   async createAudioAsset(input: {
     encounterId: string;
     storageKey: string;

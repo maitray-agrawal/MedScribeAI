@@ -56,6 +56,24 @@ export function createEncountersRouter(
     }
   );
 
+  router.delete(
+    '/api/v1/encounters/:encounterId',
+    authMw.requireAuth,
+    authMw.requireRole('clinic_admin', 'doctor'),
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        await encountersService.deleteEncounter(
+          req.params.encounterId,
+          req.auth!,
+          req.ip
+        );
+        res.status(204).send();
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
   router.get(
     '/api/v1/encounters/:encounterId',
     authMw.requireAuth,

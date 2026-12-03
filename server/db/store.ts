@@ -107,6 +107,7 @@ export interface ClinicalStore {
     status: EncounterStatus,
     currentVersionId?: string | null
   ): Promise<EncounterRecord | null>;
+  deleteEncounter(encounterId: string): Promise<boolean>;
 
   createAudioAsset(input: {
     encounterId: string;

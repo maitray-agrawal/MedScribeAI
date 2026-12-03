@@ -1,0 +1,34 @@
+{
+  "datasets/dataset_metadata.json": {
+    "bytes": 1547,
+    "sha256": "64a203d0bf2bed4e9f7b418add8c99bd9df847e44db6de5bbf36a55517ae169a"
+  },
+  "datasets/dev_manifest.jsonl": {
+    "bytes": 33902,
+    "sha256": "1ee461c7bbc42904d0bbac694c929d9a5e7a014c1731b8a1a95ce7762e583ce2"
+  },
+  "datasets/held_out_manifest.jsonl": {
+    "bytes": 68189,
+    "sha256": "d790d47e8ccbf97fddba62ee7737e2bc0636d2928eb6dc326497156a15a6599f"
+  },
+  "results/02a_asr_benchmark/error_analysis.json": {
+    "bytes": 27760,
+    "sha256": "94d301f228e44bb2e9c92977e70b47d69984681705c3cf87b4c761ff49f899f5"
+  },
+  "results/02a_asr_benchmark/metrics.json": {
+    "bytes": 6107,
+    "sha256": "da4c84eadc9b59c8728b97b914f58d435d7de0975aa8cd0940fda4cd5137ce0d"
+  },
+  "results/02a_asr_benchmark/model_metadata.json": {
+    "bytes": 1343,
+    "sha256": "0b8d8e9c85734d83ac7b871a1f95491a4ca1d80f0104f9e50f5c6986feb0aa22"
+  },
+  "results/02a_asr_benchmark/per_language_results.csv": {
+    "bytes": 633,
+    "sha256": "1caf09a9b1d9ab608f064aeed7c7bef8840b5672ee5f6f802cb230c2d3d3182d"
+  },
+  "results/02a_asr_benchmark/predictions.jsonl": {
+    "bytes": 67327,
+    "sha256": "02d6c2e4166bf947e3dbd8d66bbc3344fc7f42aa88098990767a9c64de22b991"
+  }
+}

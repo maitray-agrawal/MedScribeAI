@@ -1,0 +1,95 @@
+sample_id,language,reference_span,predicted_span,error_category,meaning_changed,severity,manual_review_required,notes
+syn_eval_en_001,en,[formatting_only],[formatting_only],,False,,False,Exact match except semicolon-to-period split.
+syn_eval_en_002,en,[formatting_only],[formatting_only],,False,,False,Exact match.
+syn_eval_en_003,en,[formatting_only],[formatting_only],,False,,False,Exact match except Oxford comma omission.
+syn_eval_en_004,en,one hour,1 hour,,False,,False,Number word vs digit formatting only ('one' -> '1').
+syn_eval_en_005,en,[formatting_only],[formatting_only],,False,,False,Exact match ignoring casing.
+syn_eval_en_006,en,Metformin,met from in,medication_name_error,True,high,True,Medication name split into unrelated English words ('met from in').
+syn_eval_en_007,en,5mg to 10mg,5 mg to 10 mg,,False,,False,Harmless unit spacing difference only.
+syn_eval_en_008,en,Amoxicillin,a Moxicillin,medication_name_error,True,medium,True,"Drug token split ('a Moxicillin'), breaking exact medication entity lookup."
+syn_eval_en_009,en,[formatting_only],[formatting_only],,False,,False,Exact match ignoring casing and punctuation.
+syn_eval_en_010,en,148/92 mmHg,148-92 mmHg,vital_sign_error,False,low,True,Blood pressure slash replaced by hyphen.
+syn_eval_en_010,en,SpO2 98%,sp0298%,vital_sign_error,True,medium,True,SpO2 misread with zero ('sp02') and fused with numeric percentage ('sp0298%').
+syn_eval_en_011,en,[formatting_only],[formatting_only],,False,,False,Exact match ignoring punctuation.
+syn_eval_en_012,en,[formatting_only],[formatting_only],,False,,False,Exact match.
+syn_eval_en_013,en,[formatting_only],[formatting_only],,False,,False,Exact match.
+syn_eval_en_014,en,68 kg,68 kilograms,,False,,False,Spoken unit expansion ('kg' -> 'kilograms') only; negation 'no pedal edema' preserved.
+syn_eval_en_015,en,Diclofenac,declofenac,medication_name_error,False,low,True,Vowel misspelling in drug name ('declofenac'); '50mg' -> '50 milligrams' clean.
+syn_eval_en_016,en,Take Zinc,takes zinc,general_word_substitution,False,low,False,Minor verb inflection ('Take' -> 'takes'); '20mg' -> '20 milligrams' clean.
+syn_eval_hi_001,hi,37.0 डिग्री,सेतीस तशम लव शुन्ये दिगरी,vital_sign_error,False,medium,True,"Temperature decimal phrase distorted ('दशमलव' -> 'तशम लव', 'डिग्री' -> 'दिगरी'); negation preserved."
+syn_eval_hi_001,hi,जांच के समय,जाँज के समए,general_word_substitution,False,low,False,Minor Devanagari spelling substitutions.
+syn_eval_hi_002,hi,38.8 C,"अर्टीस, तशमलव, आर्ट, सी",vital_sign_error,True,high,True,Numeric temperature '38.8 C' degraded into corrupted phonetic tokens.
+syn_eval_hi_002,hi,बुखार,भुखार,symptom_or_condition_error,False,low,False,Aspiration typo on 'बुखार'.
+syn_eval_hi_003,hi,मरीज,मریस,language_or_script_conversion,False,medium,True,Arabic script characters injected inside Hindi word ('मریस'); negations 'नहीं' preserved.
+syn_eval_hi_004,hi,तेज दर्द,तेस दर्द,symptom_or_condition_error,False,low,False,Minor consonant substitution ('तेज' -> 'तेस').
+syn_eval_hi_005,hi,पेरासिटामोल,पेरा सि तामोल,medication_name_error,False,medium,True,Drug name fragmented into three tokens; '650 मिली ग्राम' and '3' preserved.
+syn_eval_hi_006,hi,मेटफॉर्मिन,मिट फर्मिन,medication_name_error,True,medium,True,Drug name split and vowel-shifted ('मिट फर्मिन').
+syn_eval_hi_006,hi,1000mg,एक हसार मिल्ली ग्राम,dosage_or_unit_error,False,medium,True,Dosage rendered verbally with misspelling ('हजार' -> 'हसार').
+syn_eval_hi_007,hi,एम्लोडिपिन,अम्लो दिपिन,medication_name_error,True,medium,True,Drug name split and distorted ('अम्लो दिपिन').
+syn_eval_hi_007,hi,5mg,पाज मिली ग्राम,dosage_or_unit_error,True,high,True,Numeric quantity '5' corrupted to non-word 'पाज'.
+syn_eval_hi_008,hi,एमोक्सिसिलिन,तेमूख सिसिलिन,medication_name_error,True,high,True,Severe phonetic distortion of Amoxicillin ('तेमूख सिसिलिन').
+syn_eval_hi_008,hi,250mg,दाई सो मिल्ली ग्राम,dosage_or_unit_error,True,high,True,Dosage '250mg' distorted from 'ढाई सौ' to 'दाई सो'.
+syn_eval_hi_008,hi,आठ घंटे में सात दिन,आत कहन्ते में साथ दिन,frequency_or_duration_error,True,high,True,'सात दिन' (7 days) misrecognized as 'साथ दिन' (with days); 'घंटे' -> 'कहन्ते'.
+syn_eval_hi_009,hi,एलर्जी,अलर्जी,allergy_error,False,low,False,Minor initial vowel change; negation 'नहीं है' preserved.
+syn_eval_hi_010,hi,पेनिसिलिन,पनिसलिन,allergy_error,False,medium,True,Allergen spelling degraded ('पेनिसिलिन' -> 'पनिसलिन').
+syn_eval_hi_011,hi,154/94 mmHg,एक सो चोवन बता चोरानवे मैंजी,vital_sign_error,True,high,True,BP unit 'mmHg' hallucinated as 'मैंजी'; 'बटा' -> 'बता'.
+syn_eval_hi_011,hi,92 bpm,बानवे बीपी,vital_sign_error,True,high,True,Heart-rate unit 'bpm' misrecognized as 'बीपी' (BP).
+syn_eval_hi_012,hi,उल्टी और दस्त नहीं हैं,उल्ती और दस नहीं है,symptom_or_condition_error,True,high,True,Symptom 'दस्त' (diarrhea) replaced by number 'दस' (ten).
+syn_eval_hi_013,hi,अस्थमा दर्ज है,अस्तमादर्स है,symptom_or_condition_error,True,medium,True,Condition fused with verb suffix ('अस्तमादर्स').
+syn_eval_hi_014,hi,टाइप 2 डायबिटीज,ताइप दो डविटीज,symptom_or_condition_error,True,medium,True,Diabetes misrecognized as 'डविटीज'.
+syn_eval_hi_015,hi,ऑक्सीजन स्तर 98%,अक्सीजन्स तर अट्फन्वे पर्षेंट,vital_sign_error,True,high,True,SpO2 reading '98%' corrupted to 'अट्फन्वे पर्षेंट'.
+syn_eval_hi_015,hi,64 kg,चोंसत किलोग्राम,vital_sign_error,False,medium,True,Weight '64' rendered with spelling distortion ('चोंसत').
+syn_eval_hi_016,hi,ओआरएस,वारेस,medication_name_error,True,medium,True,Oral rehydration salts ('ओआरएस') misrecognized as 'वारेस'.
+syn_eval_mr_001,mr,36.9 C,चत्तिस पुरनाक नवूसी,vital_sign_error,True,high,True,Temperature decimal '36.9 C' corrupted phonetically; 'ताप नाही' preserved.
+syn_eval_mr_002,mr,39.1 C,एकुचारिस पुरनात एक सी,vital_sign_error,True,high,True,Temperature '39.1' distorted ('एकुचारिस पुरनात एक').
+syn_eval_mr_002,mr,होत आहे,होता है,language_or_script_conversion,False,low,False,Marathi verb drifted into Hindi ('होता है').
+syn_eval_mr_003,mr,मळमळ देखील नाही,मर्मल देखिल नहीं,symptom_or_condition_error,True,high,True,Symptom 'मळमळ' (nausea) distorted to 'मर्मल'; 'रुग्णाला' -> 'रुबनाला'.
+syn_eval_mr_003,mr,दुखत नाही,दुखत नहीं,language_or_script_conversion,False,medium,True,Marathi negation switched to Hindi 'नहीं'.
+syn_eval_mr_004,mr,आणि घाम येत आहे,अनिगाम येता है,symptom_or_condition_error,True,high,True,Symptom 'घाम' (sweating) fused into unreadable 'अनिगाम'.
+syn_eval_mr_004,mr,येत आहे,येता है,language_or_script_conversion,False,low,False,Marathi auxiliary verb switched to Hindi.
+syn_eval_mr_005,mr,पॅरासिटामॉल,प्रासिटा माल,medication_name_error,True,medium,True,Paracetamol fragmented and distorted ('प्रासिटा माल').
+syn_eval_mr_005,mr,650mg,सहाषे पन्नास मिलीग्राम,dosage_or_unit_error,False,medium,True,Spoken Marathi dosage misspelled ('सहाशे' -> 'सहाषे').
+syn_eval_mr_006,mr,1000mg,100 mg,dosage_or_unit_error,True,high,True,Critical 10x dosage error (1000mg transcribed as 100 mg).
+syn_eval_mr_006,mr,जेवणानंतर सकाळ संध्याकाळ चालू ठेवा.,baren ू 100 mg ू ू ू ू ू ू ू ू ू ू ू ू ू ू ू,unintelligible_or_omitted_speech,True,high,True,Timing/frequency clause lost in repeated vowel hallucination loop (126s inference).
+syn_eval_mr_007,mr,अॅम्लोडिपिन,आामलो दिपिन,medication_name_error,True,medium,True,Drug name corrupted across vowel/space errors.
+syn_eval_mr_007,mr,5mg,पाज मिलीग्राम,dosage_or_unit_error,True,high,True,Numeric quantity '5' corrupted to 'पाज'.
+syn_eval_mr_008,mr,अॅमोक्सिसिलिन,आा मुख सिसिलिन,medication_name_error,True,high,True,Severe Amoxicillin distortion ('आा मुख सिसिलिन').
+syn_eval_mr_008,mr,500mg,पाचे म्जी,dosage_or_unit_error,True,high,True,Dosage '500mg' corrupted to ambiguous 'पाचे म्जी'.
+syn_eval_mr_009,mr,अॅलर्जी नाही,आलरजी नहीं,allergy_error,False,medium,True,Allergy spelling distorted and Marathi negation drifted to Hindi ('नहीं').
+syn_eval_mr_009,mr,अशी नोंद आहे,अशी नोंदा है,language_or_script_conversion,False,low,False,Marathi verb drifted into Hindi.
+syn_eval_mr_010,mr,सल्फा गोळ्यांची गंभीर अॅलर्जी,सल्पा भोयान जे गंभीर आलरजी,allergy_error,True,high,True,Sulfa drug allergy phrase distorted ('सल्पा भोयान जे').
+syn_eval_mr_011,mr,150/90 mmHg,एक्षे पन्नास चेद नववद,vital_sign_error,True,high,True,BP unit 'mmHg' omitted and fraction word 'छेद' misheard as 'चेद'.
+syn_eval_mr_011,mr,नाडी 88 bpm,नादी अथ्याइशी,vital_sign_error,True,high,True,Pulse unit 'bpm' omitted and 'नाडी' misspelled 'नादी'.
+syn_eval_mr_012,mr,उलट्या नाही आणि जुलाब देखील होत नाहीत,उल्त्या नही आई जुलाब देखिल होत नहीं,negation_error,False,medium,True,Negation markers converted to Hindi ('नही'/'नहीं') and 'आणि' -> 'आई'.
+syn_eval_mr_013,mr,मलेरिया आणि दमा नोंदवला आहे,मलेर्या आनी दमा नुन्दवला आहे,symptom_or_condition_error,False,low,False,Minor phonetic spelling shifts preserving recognizable condition names.
+syn_eval_mr_014,mr,मधुमेह आणि उच्च रक्तदाबाचा,मदूमें आनी उच्चर अक्तदाबाचा,symptom_or_condition_error,True,medium,True,"Condition names distorted ('मदूमें', 'उच्चर अक्तदाबाचा')."
+syn_eval_mr_014,mr,इतिहास आहे,इतिहासा है,language_or_script_conversion,False,low,False,Marathi copula switched to Hindi 'है'.
+syn_eval_mr_015,mr,ऑक्सिजन पातळी 99% आणि वजन 70 kg तपासले.,"මූ්ාවකධු දු සවහාණු‰, ොන ධඩ්ාකාව වාඐවක්භලිwඨ, ව෫තබාතුක කරසෙලිෙේ.",unintelligible_or_omitted_speech,True,high,True,Total Sinhala script hallucination (131.7s runtime); SpO2 99% and weight 70 kg lost.
+syn_eval_mr_016,mr,20mg,विस मिलिग्राम,dosage_or_unit_error,False,low,False,Minor vowel shortening on Marathi number 'वीस' -> 'विस'.
+syn_eval_mr_016,mr,ओआरएस सोबत घ्या,औरस सोबग्या,medication_name_error,True,high,True,ORS corrupted to unrelated word 'औरस'.
+syn_eval_hien_001,hi-en,"fever nahi hai, temperature 36.7 C normal hai","फीवर नहीं है, तेमप्रिज़र 36.7C नोमल है",language_or_script_conversion,False,low,False,Code-switched Hinglish transcribed in Devanagari with clinical meaning intact.
+syn_eval_hien_001,hi-en,Clinic checkup,ख्लनिक च्यकाँप,general_word_substitution,False,low,False,Noisy Devanagari phonetic spelling of 'Clinic checkup'.
+syn_eval_hien_002,hi-en,Teen din se high fever 39.2 C aur severe headache ho raha hai,तीन दिन से हाई फीवर 39.2C और सीविर हेडेक हो रहा है,language_or_script_conversion,False,low,False,Pure script conversion to Devanagari; clinical facts preserved.
+syn_eval_hien_003,hi-en,"Chest pain bilkul nahi hai, bas gale mein kharash hai.","चेस्ट पेन बिल्कुल नहीं है, बस गले में खराश है.",language_or_script_conversion,False,low,False,Exact semantic and negation match rendered in Devanagari rather than Romanized Hinglish.
+syn_eval_hien_004,hi-en,Subah se,सुबाह से,language_or_script_conversion,False,low,False,Prefix rendered in Devanagari while clinical phrase 'left side chest pain aur sweating ho rahi hai' stayed exact Roman.
+syn_eval_hien_005,hi-en,Paracetamol,परासी तमाल,medication_name_error,True,medium,True,Paracetamol split and vowel-corrupted in Devanagari ('परासी तमाल').
+syn_eval_hien_005,hi-en,650mg three times a day for 3 days start karni hai,"650 मिलिग्राम्स, 3 times a day for 3 days start करनी है",language_or_script_conversion,False,low,False,"Mixed-script rendering with exact dose, frequency, and duration intact."
+syn_eval_hien_006,hi-en,1000mg,1000 mg,,False,,False,Clean Latin transcription except harmless '1000 mg' space and 'karne' suffix.
+syn_eval_hien_007,hi-en,Amlodipine,आम लोड़िपाएन,medication_name_error,True,high,True,Drug name corrupted into non-drug Devanagari tokens ('आम लोड़िपाएन').
+syn_eval_hien_007,hi-en,5mg se badha kar 10mg once daily raat ko lena hai,5 मिलेग्राम्स से बड़ाखर 10 मिलेग्राम्स वान्स देली राच को लेना है,language_or_script_conversion,False,medium,True,Devanagari transliteration with phonetic noise ('raat' -> 'राच').
+syn_eval_hien_008,hi-en,Amoxicillin,अमोख सी सीलिन,medication_name_error,True,high,True,Drug fragmented across Devanagari tokens ('अमोख सी सीलिन').
+syn_eval_hien_008,hi-en,500mg,पाज सो मिल्ली ग्राम,dosage_or_unit_error,True,high,True,Numeric dosage '500mg' distorted to 'पाज सो मिल्ली ग्राम'.
+syn_eval_hien_008,hi-en,TID for 7 days,ती अईदी फार साथ देईईईईईईई,frequency_or_duration_error,True,high,True,'7 days' corrupted with 'साथ' and elongated vowel hallucination.
+syn_eval_hien_009,hi-en,Kisi bhi medication se allergy nahi hai,किसी भी मेदिकेशन से अलरजी नहीं है,language_or_script_conversion,False,low,False,Pure script conversion; NKDA and negation preserved.
+syn_eval_hien_010,hi-en,Patient ko sulfa drug allergy hai,पेशिन्ट को सल्फा ड्राग अलर्जी है,language_or_script_conversion,False,low,False,Code-switched allergy clause rendered in Devanagari.
+syn_eval_hien_010,hi-en,alternative antibiotic,आल्टिनेटिप अन्टिबायोटिग,general_word_substitution,False,medium,True,English clinical words distorted during Devanagari transliteration.
+syn_eval_hien_011,hi-en,SpO2 98%,SPO to 98%,vital_sign_error,True,medium,True,'SpO2' misheard as 'SPO to'.
+syn_eval_hien_011,hi-en,Aaj BP 156/94 mmHg,आज भीपी 156 by 94 mmhg,language_or_script_conversion,False,medium,True,Script conversion + 'BP' -> 'भीपी' and '/' -> spoken 'by'.
+syn_eval_hien_012,hi-en,Vomiting nahi hai,वाम्तिंर को भी बबाहा.,negation_error,True,high,True,Negation 'nahi hai' completely lost alongside garbled 'वाम्तिंर' (120s inference).
+syn_eval_hien_012,hi-en,lekin watery diarrhea subah se chaar baar hua.,[omitted],unintelligible_or_omitted_speech,True,high,True,Primary acute symptom ('watery diarrhea') and episode count completely dropped.
+syn_eval_hien_013,hi-en,Medical history mein asthma aur do saal pehle malaria hua tha,मेटिकल हिस्ट्री में आस्ट्मा और दो साल पहले मलेरिया हूँआ फाज्टा,language_or_script_conversion,False,medium,True,Script conversion plus tail hallucination ('हूँआ फाज्टा'); asthma and malaria distorted slightly.
+syn_eval_hien_014,hi-en,hypertension,हाईपर टेंचन,symptom_or_condition_error,True,medium,True,Hypertension split and consonant-distorted ('हाईपर टेंचन').
+syn_eval_hien_014,hi-en,Mother ko diabetes aur,मदर को डायबीटीज और,language_or_script_conversion,False,low,False,Script conversion preserving diabetes entity.
+syn_eval_hien_015,hi-en,pedal edema,पेडो इदमा,symptom_or_condition_error,False,medium,True,'pedal edema' distorted phonetically in Devanagari; negation preserved.
+syn_eval_hien_015,hi-en,bilkul nahi hai,बिल्कुल नहीं है,language_or_script_conversion,False,low,False,Pure script conversion preserving exact negation.
+syn_eval_hien_016,hi-en,avoid karein aur Zinc 20mg once daily for 10 days lein.,avoid curry or Zinc 20 mg once daily for 10 days laying.,general_word_substitution,True,medium,True,"Hindi verbs misheard as English homophones ('karein' -> 'curry', 'lein' -> 'laying'); drug names/doses preserved."

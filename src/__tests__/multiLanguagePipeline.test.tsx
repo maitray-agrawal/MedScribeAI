@@ -1,31 +1,22 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
-import { isNonEnglishTranscript } from '../utils/languageDetector';
-import { generateOfflineSOAPNote } from '../utils/offlineLocalEngine';
 import { SAMPLE_SCENARIOS } from '../data/sampleScenarios';
 import { TranscriptInput } from '../components/TranscriptInput';
+import { Header } from '../components/Header';
 import { LanguageProvider } from '../i18n';
 
-describe('Multi-Language Clinical Pipeline & UI Guardrails', () => {
-  it('correctly identifies Spanish transcripts using keywords and accent marks', () => {
-    const spanishText = 'Doctor: Buenos días Carlos. ¿Cuál es el motivo de su consulta hoy? Paciente: Tengo mucha fiebre y dolor de cabeza.';
-    const englishText = 'Doctor: Good morning Kwame. What brings you to the clinic today? Patient: I have a high fever.';
-    
-    expect(isNonEnglishTranscript(spanishText)).toBe(true);
-    expect(isNonEnglishTranscript(englishText)).toBe(false);
-  });
-
+describe('Multi-Language Clinical Pipeline & UI Localization', () => {
   it('includes Spanish sample consultation scenario in sampleScenarios list', () => {
     const spanishScenario = SAMPLE_SCENARIOS.find((sc) => sc.id === 'spanish-consultation-fever');
     expect(spanishScenario).toBeDefined();
     expect(spanishScenario?.title).toContain('Spanish Consultation');
-    expect(isNonEnglishTranscript(spanishScenario?.transcript || '')).toBe(true);
+    expect(spanishScenario?.transcript).toContain('Buenos días Carlos');
   });
 
-  it('displays non-English warning banner in TranscriptInput when in offline mode with Spanish transcript', () => {
+  it('renders Spanish transcript in TranscriptInput without any legacy offline-only warning banner', () => {
     const spanishTranscript = 'Doctor: Buenos días. Paciente: Tengo dolor de cabeza y fiebre.';
-    
+
     render(
       <LanguageProvider>
         <TranscriptInput
@@ -34,51 +25,33 @@ describe('Multi-Language Clinical Pipeline & UI Guardrails', () => {
           onSelectScenario={() => {}}
           onGenerateSOAP={() => {}}
           isGenerating={false}
-          isOfflineMode={true}
         />
       </LanguageProvider>
     );
 
-    expect(screen.getByText(/Offline Mode English-Only Limitation/i)).toBeInTheDocument();
+    expect(screen.getByDisplayValue(spanishTranscript)).toBeInTheDocument();
+    expect(screen.queryByText(/Offline Mode/i)).not.toBeInTheDocument();
   });
 
-  it('does NOT display non-English warning banner when in Cloud mode with Spanish transcript', () => {
-    const spanishTranscript = 'Doctor: Buenos días. Paciente: Tengo dolor de cabeza y fiebre.';
-    
+  it('switches UI chrome between English and Spanish via Header language switcher', () => {
     render(
       <LanguageProvider>
-        <TranscriptInput
-          transcript={spanishTranscript}
-          onChangeTranscript={() => {}}
-          onSelectScenario={() => {}}
-          onGenerateSOAP={() => {}}
-          isGenerating={false}
-          isOfflineMode={false}
+        <Header
+          onOpenHistory={() => {}}
+          onOpenAnalytics={() => {}}
+          onSelectSampleScenario={() => {}}
+          totalEncountersCount={0}
+          safetyAlertsCount={0}
         />
       </LanguageProvider>
     );
 
-    expect(screen.queryByText(/Offline Mode English-Only Limitation/i)).not.toBeInTheDocument();
-  });
+    expect(screen.getByText('Online Clinical API')).toBeInTheDocument();
 
-  it('prepends a High severity Language Limitation Alert in offline local engine when non-English transcript is parsed', () => {
-    const patientInfo = {
-      name: 'Carlos Rodríguez',
-      age: 38,
-      sex: 'Male',
-      medicalHistory: 'Hypertension',
-      currentMedications: 'Enalapril',
-      knownAllergies: 'Penicillin',
-      encounterType: 'Urgent Care',
-      clinicLocation: 'Rural Post'
-    };
-    const spanishTranscript = 'Doctor: Buenos días. Paciente: Tengo dolor de cabeza y fiebre desde hace tres días.';
+    fireEvent.click(screen.getByRole('button', { name: 'ES' }));
+    expect(screen.getByText('API Clínica en Línea')).toBeInTheDocument();
 
-    const soapNote = generateOfflineSOAPNote(patientInfo, spanishTranscript);
-
-    const langAlert = soapNote.safety_alerts.find((alert) => alert.type === 'Language Limitation Alert');
-    expect(langAlert).toBeDefined();
-    expect(langAlert?.severity).toBe('High');
-    expect(langAlert?.message).toContain('Offline local engine supports English transcripts only');
+    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
+    expect(screen.getByText('Online Clinical API')).toBeInTheDocument();
   });
 });

@@ -15,7 +15,6 @@ import {
 interface SOAPNoteViewProps {
   soapNote?: SOAPNote | null;
   isGenerating?: boolean;
-  isOfflineMode?: boolean;
   onUpdateSOAP: (updatedNote: SOAPNote) => void;
   onOpenPrintPrescription: () => void;
   onOpenFHIR?: () => void;
@@ -25,7 +24,6 @@ interface SOAPNoteViewProps {
 export const SOAPNoteView: React.FC<SOAPNoteViewProps> = ({
   soapNote,
   isGenerating = false,
-  isOfflineMode = false,
   onUpdateSOAP,
   onOpenPrintPrescription,
   onOpenFHIR,
@@ -241,7 +239,6 @@ BILLING CODES:
         copiedEHR={copiedEHR}
         isReadingAloud={isReadingAloud}
         documentationConfidence={editedNote.documentation_confidence}
-        isOfflineMode={isOfflineMode}
         onEdit={() => setIsEditing(true)}
         onSaveEdits={handleSaveEdits}
         onCancelEdits={handleCancelEdits}

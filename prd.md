@@ -1,4 +1,7 @@
-# Product Requirements Document (prd.md)
+# Product Requirements Document (prd.md) — HISTORICAL / LEGACY BASELINE
+
+> **Notice (2026-12-03):** This file is preserved as a historical hackathon/initial-phase record. It contains outdated statuses (`TBD` for tests/CI/LandingPage that are now implemented), a pricing currency mismatch (`$0/$19/$49` vs `₹0/₹199/₹499` in `LandingPage.tsx`), and pre-pivot offline/localStorage assumptions (`LEGACY`).
+> **Canonical PRD:** Read [PROJECT_BRAIN.md](PROJECT_BRAIN.md) and [docs/PRD.md](docs/PRD.md) for the reconciled **ONLINE-ONLY** product requirements. See [CHANGES.md](CHANGES.md) for tracked changes.
 
 ---
 

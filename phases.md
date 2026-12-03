@@ -1,4 +1,7 @@
-# Project Execution Phases (phases.md)
+# Project Execution Phases (phases.md) — HISTORICAL PHASE PLAN
+
+> **Notice (2026-12-03):** Preserved as the historical Phase 0–5 governance plan from the initial `medscribe-lite` buildout.
+> **Canonical Roadmap:** Read [docs/ROADMAP.md](docs/ROADMAP.md), [PROJECT_BRAIN.md](PROJECT_BRAIN.md), and [CHANGES.md](CHANGES.md) for the **ONLINE-ONLY** Phase 0–10 execution plan.
 
 ---
 

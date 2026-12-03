@@ -15,7 +15,6 @@ import { PatientInfo, SOAPNote, EncounterRecord } from './types';
 import { Sparkles, AlertCircle, FileText, CheckCircle2, RotateCcw, HeartPulse } from 'lucide-react';
 
 import { checkDrugInteractions } from './utils/drugInteractionChecker';
-import { generateOfflineSOAPNote } from './utils/offlineLocalEngine';
 import { FHIRExportModal } from './components/soap-note';
 
 const STORAGE_KEY = 'medscribe_lite_encounters_v1';
@@ -23,9 +22,6 @@ const STORAGE_KEY = 'medscribe_lite_encounters_v1';
 export default function App() {
   // Navigation view state: 'landing' | 'workstation'
   const [currentView, setCurrentView] = useState<'landing' | 'workstation'>('landing');
-
-  // Offline local model mode state
-  const [isOfflineMode, setIsOfflineMode] = useState<boolean>(false);
 
   // Default patient info
   const defaultPatientInfo: PatientInfo = {
@@ -46,6 +42,7 @@ export default function App() {
   const [soapNote, setSoapNote] = useState<SOAPNote | null>(null);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [lastAudioSubmission, setLastAudioSubmission] = useState<{ base64: string; mimeType: string } | undefined>(undefined);
 
   // Modals state
   const [activeModal, setActiveModal] = useState<'history' | 'analytics' | 'print' | 'fhir' | null>(null);
@@ -96,26 +93,15 @@ export default function App() {
     setSelectedScenarioId('');
     setSoapNote(null);
     setErrorMessage(null);
+    setLastAudioSubmission(undefined);
   };
 
-  // Generate SOAP Note via Gemini API or Offline Local Engine
+  // Generate SOAP Note via online API
   const handleGenerateSOAP = async (audioData?: { base64: string; mimeType: string }) => {
     setIsGenerating(true);
     setErrorMessage(null);
-
-    // If Offline Mode is active, bypass backend network call completely
-    if (isOfflineMode) {
-      setTimeout(() => {
-        const offlineNote = generateOfflineSOAPNote(patientInfo, transcript);
-        setSoapNote(offlineNote);
-        setIsGenerating(false);
-        const soapElem = document.getElementById('soap-result-anchor');
-        if (soapElem) {
-          soapElem.scrollIntoView({ behavior: 'smooth' });
-        }
-      }, 400);
-      return;
-    }
+    setSoapNote(null);
+    setLastAudioSubmission(audioData);
 
     try {
       const response = await fetch('/api/medscribe/generate', {
@@ -132,11 +118,14 @@ export default function App() {
       });
 
       if (!response.ok) {
-        const errorJson = await response.json().catch(() => ({}));
-        throw new Error(errorJson.error || `Server responded with status ${response.status}`);
+        throw new Error(`HTTP_${response.status}`);
       }
 
       const generatedData: SOAPNote = await response.json();
+      if (!generatedData || typeof generatedData !== 'object' || !generatedData.subjective || !generatedData.assessment) {
+        throw new Error('INVALID_RESPONSE_PAYLOAD');
+      }
+
       setSoapNote(generatedData);
 
       // Auto-scroll to SOAP result
@@ -146,11 +135,10 @@ export default function App() {
           soapElem.scrollIntoView({ behavior: 'smooth' });
         }
       }, 150);
-    } catch (err: any) {
-      console.warn('Backend API unavailable. Activating Offline Local Engine fallback:', err);
-      const fallbackNote = generateOfflineSOAPNote(patientInfo, transcript);
-      setSoapNote(fallbackNote);
-      setErrorMessage('Cloud API unavailable. Offline Local Clinical Engine activated.');
+    } catch {
+      setErrorMessage(
+        'Unable to generate SOAP note from the online clinical service. Your transcript and patient details have been preserved—please check your connection and try again.'
+      );
     } finally {
       setIsGenerating(false);
     }
@@ -211,8 +199,6 @@ export default function App() {
         onNavigateToLanding={() => setCurrentView('landing')}
         totalEncountersCount={encounters.length}
         safetyAlertsCount={soapNote?.safety_alerts?.length || 0}
-        isOfflineMode={isOfflineMode}
-        onToggleOfflineMode={() => setIsOfflineMode((prev) => !prev)}
       />
 
       {/* Main Workspace Body */}
@@ -237,17 +223,30 @@ export default function App() {
 
         {/* Error Alert Message */}
         {errorMessage && (
-          <div id="error-banner" className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-2xl text-xs flex items-center justify-between shadow-xs">
+          <div id="error-banner" role="alert" className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-2xl text-xs flex flex-wrap items-center justify-between gap-3 shadow-xs">
             <div className="flex items-center space-x-2">
               <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
               <span className="font-medium">{errorMessage}</span>
             </div>
-            <button
-              onClick={() => setErrorMessage(null)}
-              className="text-red-700 hover:text-red-900 font-bold"
-            >
-              Dismiss
-            </button>
+            <div className="flex items-center space-x-3">
+              <button
+                id="btn-retry-generate"
+                type="button"
+                disabled={isGenerating}
+                onClick={() => handleGenerateSOAP(lastAudioSubmission)}
+                className="inline-flex items-center space-x-1.5 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-bold px-3 py-1.5 rounded-xl transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Retry</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setErrorMessage(null)}
+                className="text-red-700 hover:text-red-900 font-bold cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
           </div>
         )}
 
@@ -266,7 +265,6 @@ export default function App() {
           onGenerateSOAP={handleGenerateSOAP}
           isGenerating={isGenerating}
           selectedScenarioId={selectedScenarioId}
-          isOfflineMode={isOfflineMode}
         />
 
         {/* Anchor point for smooth auto-scroll */}
@@ -304,7 +302,6 @@ export default function App() {
             <SOAPNoteView
               soapNote={soapNote}
               isGenerating={isGenerating}
-              isOfflineMode={isOfflineMode}
               onUpdateSOAP={(updated) => setSoapNote(updated)}
               onOpenPrintPrescription={() => setActiveModal('print')}
               onOpenFHIR={() => setActiveModal('fhir')}

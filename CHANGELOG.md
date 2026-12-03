@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to MedScribe Lite will be documented in this file.
+All notable changes to MedScribe Lite / MedScribeAI will be documented in this file. See [CHANGES.md](CHANGES.md) for the current-to-target transition register toward the **ONLINE-ONLY** architecture.
 
 ## [1.0.0] - 2026-07-28
 

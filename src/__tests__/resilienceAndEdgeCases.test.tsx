@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import fs from 'node:fs';
+import path from 'node:path';
 import { TranscriptInput } from '../components/TranscriptInput';
+import { Header } from '../components/Header';
 import { exportToFHIRBundle } from '../utils/fhirConverter';
 import { checkDrugInteractions } from '../utils/drugInteractionChecker';
-import { generateOfflineSOAPNote } from '../utils/offlineLocalEngine';
 import App from '../App';
 import { SOAPNote, PatientInfo } from '../types';
 
@@ -12,8 +14,9 @@ const mockSOAPNote: SOAPNote = {
   subjective: {
     chief_complaint: 'Severe headache and high fever',
     history_of_present_illness: 'Patient reports 4 days of throbbing frontal headache.',
+    review_of_systems: 'Denies neck stiffness or cough.',
     current_medications: [],
-    allergies: [],
+    allergies: ['NKDA'],
   },
   objective: {
     vital_signs: 'BP 118/76, Temp 39.1C, HR 92',
@@ -33,17 +36,247 @@ const mockSOAPNote: SOAPNote = {
     patient_education: 'Hydrate well and rest.',
     follow_up: 'Return if fever exceeds 39.5C or new symptoms appear.',
   },
+  billing_suggestions: {
+    icd_10_codes: [{ code: 'R50.9', description: 'Fever, unspecified', confidence: 'Medium' }],
+    cpt_codes: [{ code: '99213', description: 'Outpatient visit', rationale: 'Acute febrile evaluation' }],
+  },
+  safety_alerts: [],
+  meta: {
+    uncertainty_flagged: false,
+    time_saved_estimate_minutes: 12,
+  },
 };
 
-describe('Clinical AI Resilience & Edge-Case Suite', () => {
+function launchWorkstationAndEnterManualConsultation(manualTranscript: string, patientName = 'Manual Test Patient') {
+  render(<App />);
+
+  const launchBtn = screen.getAllByRole('button', { name: /Launch Workstation/i })[0];
+  fireEvent.click(launchBtn);
+
+  const nameInput = screen.getByLabelText(/Patient Name/i) as HTMLInputElement;
+  fireEvent.change(nameInput, { target: { value: patientName } });
+
+  const transcriptTextarea = screen.getByPlaceholderText(/Type, paste, or dictate doctor-patient conversation here/i) as HTMLTextAreaElement;
+  fireEvent.change(transcriptTextarea, { target: { value: manualTranscript } });
+
+  return { nameInput, transcriptTextarea };
+}
+
+describe('Clinical AI Resilience & Online-Only Edge-Case Suite', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    localStorage.clear();
   });
 
   /* ========================================================================
-   * 1. TranscriptInput & Gemini Pipeline Resilience
+   * 1. Online API Success, Failure, Retry & Transcript Preservation
    * ======================================================================== */
-  describe('1. TranscriptInput & Gemini Pipeline Resilience', () => {
+  describe('1. Online API Consultation Workflow & Failure Handling', () => {
+    it('displays generated SOAP note and allows editing on API success (Test 1)', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => mockSOAPNote,
+      } as Response);
+
+      const manualTranscript = 'Doctor: How long have you had this fever? Patient: Four days with severe headache.';
+      launchWorkstationAndEnterManualConsultation(manualTranscript);
+
+      const generateBtn = screen.getByRole('button', { name: /Generate Bento SOAP Note/i });
+      fireEvent.click(generateBtn);
+
+      await waitFor(() => {
+        expect(screen.getByText(/Structured SOAP Note Workspace/i)).toBeInTheDocument();
+        expect(screen.getByText('Acute Febrile Syndrome')).toBeInTheDocument();
+      });
+
+      // Verify resulting SOAP note remains editable
+      fireEvent.click(screen.getByRole('button', { name: /Edit Note/i }));
+      const diagnosisInput = screen.getByDisplayValue('Acute Febrile Syndrome') as HTMLInputElement;
+      fireEvent.change(diagnosisInput, { target: { value: 'Acute Febrile Syndrome - Reviewed' } });
+      fireEvent.click(screen.getByRole('button', { name: /Done Editing/i }));
+
+      expect(screen.getByText('Acute Febrile Syndrome - Reviewed')).toBeInTheDocument();
+    });
+
+    it('shows retryable error, preserves transcript & patient info, and fabricates no SOAP note on HTTP 500 error (Test 2a)', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        json: async () => ({ error: 'Internal Server Error: Gemini API quota exceeded', details: 'SECRET_STACK_TRACE' }),
+      } as Response);
+
+      const manualTranscript = 'Patient has 3 days of cough and mild fever without shortness of breath.';
+      const { nameInput, transcriptTextarea } = launchWorkstationAndEnterManualConsultation(manualTranscript, 'Asha Verma');
+
+      fireEvent.click(screen.getByRole('button', { name: /Generate Bento SOAP Note/i }));
+
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument();
+      });
+
+      // Transcript and patient info preserved
+      expect(transcriptTextarea.value).toBe(manualTranscript);
+      expect(nameInput.value).toBe('Asha Verma');
+
+      // No SOAP note fabricated and no raw internal server error details leaked
+      expect(screen.queryByText(/Structured SOAP Note Workspace/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/SECRET_STACK_TRACE/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Offline Local Clinical Engine/i)).not.toBeInTheDocument();
+    });
+
+    it('shows retryable error, preserves transcript, and fabricates no SOAP note on network failure (Test 2b)', async () => {
+      vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch (Network Error)'));
+
+      const manualTranscript = 'Patient presents with ankle sprain after twisting foot yesterday.';
+      const { transcriptTextarea } = launchWorkstationAndEnterManualConsultation(manualTranscript);
+
+      fireEvent.click(screen.getByRole('button', { name: /Generate Bento SOAP Note/i }));
+
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument();
+      });
+
+      expect(transcriptTextarea.value).toBe(manualTranscript);
+      expect(screen.queryByText(/Structured SOAP Note Workspace/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Failed to fetch/i)).not.toBeInTheDocument();
+    });
+
+    it('retries after API failure and renders SOAP note when subsequent API call succeeds (Test 3)', async () => {
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockRejectedValueOnce(new TypeError('Network unavailable'))
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => mockSOAPNote,
+        } as Response);
+
+      const manualTranscript = 'Doctor: Any chills? Patient: Yes, chills and frontal headache for 4 days.';
+      const { transcriptTextarea } = launchWorkstationAndEnterManualConsultation(manualTranscript);
+
+      // First attempt fails
+      fireEvent.click(screen.getByRole('button', { name: /Generate Bento SOAP Note/i }));
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument();
+      });
+      expect(screen.queryByText(/Structured SOAP Note Workspace/i)).not.toBeInTheDocument();
+      expect(transcriptTextarea.value).toBe(manualTranscript);
+
+      // Retry succeeds
+      fireEvent.click(screen.getByRole('button', { name: /Retry/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText(/Structured SOAP Note Workspace/i)).toBeInTheDocument();
+        expect(screen.getByText('Acute Febrile Syndrome')).toBeInTheDocument();
+      });
+
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('preserves uploaded audio submission on failure and retries with the same audio payload (Audio Workflow)', async () => {
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 503,
+          json: async () => ({ error: 'Service unavailable' }),
+        } as Response)
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => mockSOAPNote,
+        } as Response);
+
+      // Mock FileReader with a proper constructor class for Vitest v4
+      class MockFileReader {
+        result = 'data:audio/webm;base64,UklGRg==';
+        onload: null | (() => void) = null;
+        readAsDataURL() {
+          if (this.onload) this.onload();
+        }
+      }
+      vi.stubGlobal('FileReader', MockFileReader);
+      if (!URL.createObjectURL) {
+        URL.createObjectURL = vi.fn(() => 'blob:mock-audio');
+      } else {
+        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-audio');
+      }
+
+      render(<App />);
+      fireEvent.click(screen.getAllByRole('button', { name: /Launch Workstation/i })[0]);
+
+      // Clear transcript so submission uses uploaded audio
+      const transcriptTextarea = screen.getByPlaceholderText(/Type, paste, or dictate doctor-patient conversation here/i);
+      fireEvent.change(transcriptTextarea, { target: { value: '' } });
+
+      const fileInput = document.querySelector('input[type="file"][accept="audio/*"]') as HTMLInputElement;
+      const audioFile = new File(['dummy-audio'], 'visit.webm', { type: 'audio/webm' });
+      fireEvent.change(fileInput, { target: { files: [audioFile] } });
+
+      expect(screen.getByText('visit.webm')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Generate Bento SOAP Note/i }));
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument();
+      });
+      // Audio preview remains intact and no local SOAP note fabricated
+      expect(screen.getByText('visit.webm')).toBeInTheDocument();
+      expect(screen.queryByText(/Structured SOAP Note Workspace/i)).not.toBeInTheDocument();
+
+      // Retry sends the same audioBase64 payload and succeeds
+      fireEvent.click(screen.getByRole('button', { name: /Retry/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText(/Structured SOAP Note Workspace/i)).toBeInTheDocument();
+      });
+
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      const retryBody = JSON.parse((fetchSpy.mock.calls[1][1] as RequestInit).body as string);
+      expect(retryBody.audioBase64).toBe('UklGRg==');
+      expect(retryBody.audioMimeType).toBe('audio/webm');
+    });
+  });
+
+  /* ========================================================================
+   * 2. No Offline Dependency Verification
+   * ======================================================================== */
+  describe('2. Removal of Offline Clinical Generation Path (Test 4)', () => {
+    it('has no offline mode toggle in Header and no offlineLocalEngine module in src/', () => {
+      render(
+        <Header
+          onOpenHistory={vi.fn()}
+          onOpenAnalytics={vi.fn()}
+          onSelectSampleScenario={vi.fn()}
+          totalEncountersCount={0}
+          safetyAlertsCount={0}
+        />
+      );
+
+      expect(screen.queryByText(/Offline Engine Active/i)).not.toBeInTheDocument();
+      expect(screen.queryByTitle(/Switch to Local Browser-Only Engine/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/Online Clinical API/i)).toBeInTheDocument();
+
+      const offlineEnginePath = path.resolve(process.cwd(), 'src/utils/offlineLocalEngine.ts');
+      expect(fs.existsSync(offlineEnginePath)).toBe(false);
+
+      const appSource = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf-8');
+      expect(appSource).not.toContain('generateOfflineSOAPNote');
+      expect(appSource).not.toContain('offlineLocalEngine');
+      expect(appSource).not.toContain('isOfflineMode');
+    });
+  });
+
+  /* ========================================================================
+   * 3. Input Edge Cases & Drug Interaction Checker Edge-Case Coverage
+   * ======================================================================== */
+  describe('3. Transcript Input & Drug Interaction Checker Edge Cases (Test 5)', () => {
     it('disables generate button when transcript is empty and no audio is uploaded', () => {
       const handleGenerate = vi.fn();
       render(
@@ -65,7 +298,7 @@ describe('Clinical AI Resilience & Edge-Case Suite', () => {
 
     it('handles extremely long transcripts (10,000+ words) gracefully without crashing', () => {
       const repeatedWord = 'patient ';
-      const longTranscript = repeatedWord.repeat(10000); // 10,000 words (~80,000 chars)
+      const longTranscript = repeatedWord.repeat(10000);
 
       render(
         <TranscriptInput
@@ -82,104 +315,6 @@ describe('Clinical AI Resilience & Edge-Case Suite', () => {
       expect((textarea as HTMLTextAreaElement).value.length).toBeGreaterThan(60000);
     });
 
-    it('falls back to local offline engine when backend returns malformed JSON or HTTP error', async () => {
-      // Mock global fetch to simulate a backend 500 error response
-      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
-        ok: false,
-        status: 500,
-        json: async () => ({ error: 'Internal Server Error: Gemini API quota exceeded' }),
-      } as Response);
-
-      render(<App />);
-
-      // Navigate to workstation
-      const launchBtn = screen.getAllByRole('button', { name: /Launch Workstation/i })[0];
-      fireEvent.click(launchBtn);
-
-      // Click Generate SOAP
-      const generateBtn = screen.getByRole('button', { name: /Generate Bento SOAP Note/i });
-      fireEvent.click(generateBtn);
-
-      // Verify error state banner is rendered and fallback note is generated
-      await waitFor(() => {
-        expect(screen.getByText(/Cloud API unavailable. Offline Local Clinical Engine activated./i)).toBeInTheDocument();
-        expect(screen.getByText(/Structured SOAP Note Workspace/i)).toBeInTheDocument();
-      });
-    });
-
-    it('handles network timeout / connection rejection by triggering offline fallback UI', async () => {
-      // Mock fetch rejection (e.g. network offline / fetch failed)
-      vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch (Network Error)'));
-
-      render(<App />);
-
-      const launchBtn = screen.getAllByRole('button', { name: /Launch Workstation/i })[0];
-      fireEvent.click(launchBtn);
-
-      const generateBtn = screen.getByRole('button', { name: /Generate Bento SOAP Note/i });
-      fireEvent.click(generateBtn);
-
-      await waitFor(() => {
-        expect(screen.getByText(/Cloud API unavailable. Offline Local Clinical Engine activated./i)).toBeInTheDocument();
-      });
-    });
-  });
-
-  /* ========================================================================
-   * 2. Offline Engine Fallback & Mid-Session Mode Toggle Integrity
-   * ======================================================================== */
-  describe('2. Offline Engine Fallback & Mode Toggle Integrity', () => {
-    it('generates a valid fallback SOAP note offline', () => {
-      const patientInfo: PatientInfo = {
-        name: 'Test Patient',
-        age: 40,
-        sex: 'Female',
-        medicalHistory: 'Hypertension',
-        currentMedications: 'Lisinopril 10mg',
-        knownAllergies: 'Penicillin',
-      };
-      const transcript = 'Doctor: Patient complains of high blood pressure and headache. BP is 150/90.';
-
-      const note = generateOfflineSOAPNote(patientInfo, transcript);
-      expect(note).toBeDefined();
-      expect(note.subjective.chief_complaint).toBeTruthy();
-      expect(note.assessment.primary_diagnosis).toBeTruthy();
-      expect(note.plan.prescriptions.length).toBeGreaterThan(0);
-    });
-
-    it('preserves existing SOAP note state when toggling Cloud/Offline mode mid-session', async () => {
-      render(<App />);
-
-      const launchBtn = screen.getAllByRole('button', { name: /Launch Workstation/i })[0];
-      fireEvent.click(launchBtn);
-
-      // Toggle offline mode ON
-      const offlineToggle = screen.getByTitle(/Switch to Local Browser-Only Engine/i);
-      fireEvent.click(offlineToggle);
-      expect(screen.getByText(/Offline Engine Active/i)).toBeInTheDocument();
-
-      // Generate offline note
-      const generateBtn = screen.getByRole('button', { name: /Generate Bento SOAP Note/i });
-      fireEvent.click(generateBtn);
-
-      await waitFor(() => {
-        expect(screen.getByText(/Structured SOAP Note Workspace/i)).toBeInTheDocument();
-      });
-
-      // Now toggle offline mode OFF mid-session
-      const cloudToggle = screen.getByTitle(/Switch to Cloud Gemini 3.6 Flash API/i);
-      fireEvent.click(cloudToggle);
-      expect(screen.getByText(/Cloud Gemini API/i)).toBeInTheDocument();
-
-      // Confirm note workspace is STILL present and not corrupted/reset
-      expect(screen.getByText(/Structured SOAP Note Workspace/i)).toBeInTheDocument();
-    });
-  });
-
-  /* ========================================================================
-   * 3. Drug Interaction Checker Edge-Case Coverage
-   * ======================================================================== */
-  describe('3. Drug Interaction Checker Edge Cases', () => {
     it('returns zero alerts when prescription list is empty', () => {
       const alerts = checkDrugInteractions([], 'Lisinopril', 'Hypertension', 'None');
       expect(alerts).toEqual([]);
@@ -206,7 +341,9 @@ describe('Clinical AI Resilience & Edge-Case Suite', () => {
       const uncuratedAlert = alerts.find((a) => a.message.includes('Unchecked Medication'));
       expect(uncuratedAlert).toBeDefined();
       expect(uncuratedAlert?.type).toBe('Missing Info');
-      expect(uncuratedAlert?.message).toContain("Unchecked Medication: 'ExoticDrugXYZ' is not present in the curated local interaction database and was not checked.");
+      expect(uncuratedAlert?.message).toContain(
+        "Unchecked Medication: 'ExoticDrugXYZ' is not present in the curated local interaction database and was not checked."
+      );
     });
   });
 
@@ -267,16 +404,13 @@ describe('Clinical AI Resilience & Edge-Case Suite', () => {
       const launchBtn = screen.getAllByRole('button', { name: /Launch Workstation/i })[0];
       fireEvent.click(launchBtn);
 
-      // Open History Modal
       const historyBtn = screen.getByTitle(/View Encounters History/i);
       fireEvent.click(historyBtn);
       expect(screen.getByText(/Saved Clinical Encounters History/i)).toBeInTheDocument();
 
-      // Immediately Close History Modal
       const closeHistoryBtn = screen.getByLabelText('Close modal');
       fireEvent.click(closeHistoryBtn);
 
-      // Open Analytics Modal
       const analyticsBtn = screen.getByTitle(/Clinic Productivity Metrics/i);
       fireEvent.click(analyticsBtn);
       expect(screen.getByText(/Clinic Documentation & Impact Analytics/i)).toBeInTheDocument();

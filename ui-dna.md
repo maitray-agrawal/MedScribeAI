@@ -1,4 +1,6 @@
-# UI DNA & Design System Specification (ui-dna.md)
+# UI DNA & Design System Specification (ui-dna.md) — HISTORICAL REFERENCE
+
+> **Notice (2026-12-03):** Preserved for historical token definitions. For the reconciled audit of `src/index.css` and all UI components (including light/dark surface inconsistencies and residual branding strings), read [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) and [PROJECT_BRAIN.md](PROJECT_BRAIN.md).
 
 ---
 

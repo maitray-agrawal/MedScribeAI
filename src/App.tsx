@@ -485,6 +485,7 @@ export default function App() {
           onSelectScenario={handleSelectScenario}
           onGenerateSOAP={handleGenerateSOAP}
           onTranscribeAudioFile={handleTranscribeAudioFile}
+          onAudioValidationError={(msg) => setErrorMessage(msg)}
           asrComparison={asrComparison}
           isTranscribing={isTranscribing}
           isGenerating={isGenerating}

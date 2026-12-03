@@ -312,7 +312,7 @@ Full contracts: **[docs/API_CONTRACTS.md](docs/API_CONTRACTS.md)** and `contract
 Full analysis: **[docs/SECURITY_AND_CLINICAL_SAFETY.md](docs/SECURITY_AND_CLINICAL_SAFETY.md)** & [SECURITY.md](SECURITY.md).
 
 - **Verified Current Controls:** `GEMINI_API_KEY` server-only; `<patient_demographics>` / `<clinical_transcript>` prompt delimiters; Zod request validation + sanitized HTTP error responses (500 internal details suppressed in production/API client); JWT/bcrypt auth + clinic RBAC + doctor-only approval gate (`noteVersionId` + `contentHash`); approved-only FHIR export gate (`409 NOT_APPROVED` + modal lock); synthetic data disclaimer in `SECURITY.md`.
-- **Remaining Security & Hardening Items:** Live Neon PostgreSQL TLS/migration verification pending `DATABASE_URL`; audio base64 JSON payload limit (`audioJsonLimit = 12mb` default vs UI `25 MB` upload limit); `GET /api/v1/clinics/:clinicId/audit-logs` role check (`clinic_admin`/`super_admin` vs `doctor`); `PrintPrescriptionModal` display Rx numbering; rate-limiting & deployment secret hardening on Render.
+- **Remaining Security & Hardening Items:** Live Neon PostgreSQL TLS/migration verification pending `DATABASE_URL`; `GET /api/v1/clinics/:clinicId/audit-logs` restricted to `clinic_admin`/`super_admin` (`403 FORBIDDEN` for `doctor` per tested least-privilege policy); `PrintPrescriptionModal` display Rx numbering; live Render/Vercel production deployment & rate-limit smoke test. (A6 aligned `10 MB` max audio binary / `16mb` JSON envelope across frontend & backend, added persistent `revoked_tokens` + `encounters.status = 'rejected'` CHECK in `migrations/004`, fail-closed FHIR modal on server error, and clean HTTP/`store.close()` shutdown.)
 - **Compliance Posture:** HIPAA, GDPR, and Indian healthcare regulations (e.g., DPDP Act / ABDM / DISHA considerations) require formal legal, BAA, and security architecture assessment — **none are achieved automatically today**.
 
 ---
@@ -340,21 +340,19 @@ Full plan: **[docs/DEPLOYMENT_PLAN.md](docs/DEPLOYMENT_PLAN.md)**.
 
 ---
 
-## 22. Current Remaining Limitations & Blockers (`VERIFIED` on `main`)
+## 22. Current Remaining Limitations & Blockers (`VERIFIED` on `main` — Task A6)
 
-1. **Unverified Live PostgreSQL Persistence:** `PgClinicalStore` and `migrations/001..003` pass static checks (`npm run db:check`), but live Neon PostgreSQL execution (`DATABASE_URL`) has not been executed in this environment (automated tests use `MemoryClinicalStore` or mocks).
-2. **Audio Size / Multipart Mismatch:** UI allows audio uploads up to `25 MB` (`~33 MB` base64), whereas `server/app.ts` `audioJsonLimit` defaults to `12mb` and does not yet mount multipart file uploads.
-3. **Unverified GPU / Gated Benchmarks:** `ai4bharat/indic-conformer-600m-multilingual`, `whisper-large-v3-turbo`, and Qwen fine-tuning benchmarks await CUDA GPU + `HF_TOKEN`; Colab `vaidhya_asr` CPU evaluation improved dosage extraction (`22/26`) but regressed vitals (`5/25`).
-4. **OpenAPI Spec Drift:** Several routes implemented in `server/routes/v1/compat.ts` and `approvals.ts` (e.g., `/api/v1/audio/transcribe`, `/api/v1/ie/extract`, `/api/v1/verify`, `/api/v1/soap/draft`, `POST /encounters/:id/versions`, `/encounters/:id/reject`) need synchronization in `contracts/openapi.yaml`.
-5. **Clinician & Live E2E Validation:** Dual-clinician review on sampled `dataset_v2` records and live server+browser E2E with real `GEMINI_API_KEY` + Neon DB remain pending.
-6. **Residual UI/Form Polish:** Partial i18n coverage (`en.ts`/`es.ts` keys in modals/landing) and `PatientInfo` `sex`/`gender`/`encounterType` cleanup remain low-priority debt.
+1. **Unverified Live PostgreSQL Execution (`HIGH`):** `PgClinicalStore` and `migrations/001..004` pass static SQL checks (`npm run db:check` -> 4 migrations), and full HTTP workflow tests pass against `MemoryClinicalStore`, **but live Neon PostgreSQL execution (`DATABASE_URL` unset, local `psql`/Docker daemon unavailable) has NOT yet been run in this environment**.
+2. **Unverified GPU / Gated & OOD Model Benchmarks (`HIGH`):** `ai4bharat/indic-conformer-600m-multilingual`, `whisper-large-v3-turbo`, and Qwen fine-tuning benchmarks await CUDA GPU + `HF_TOKEN`; Colab `vaidhya_asr` improved dosage extraction (`22/26`) but regressed vitals (`5/25`); `clinical_ie_free/best.pt` failed its Colab OOD probe (`EXP-IE-PROBE`) and must remain non-default behind deterministic safety gates.
+3. **Clinician & Live Provider E2E Validation (`HIGH`):** Dual-clinician review on sampled `dataset_v2` records and live server+browser E2E with real `GEMINI_API_KEY` + live Neon DB + deployed Render/Vercel origins remain pending.
+4. **Residual UI/Form Polish (`LOW`):** Partial i18n coverage (`en.ts`/`es.ts` keys in modals/landing) and `PatientInfo` `sex`/`gender`/`encounterType` cleanup remain low-priority debt.
 
 ---
 
 ## 23. Technical Debt (`VERIFIED` on `main`)
 
 1. **Documentation Drift Remediation:** Ongoing reconciliation across legacy root governance docs (`prd.md`, `architecture.md`, `todo.md`) vs canonical `PROJECT_BRAIN.md` & `docs/*`.
-2. **Backend Route & Contract Sync (Member B Handoff):** Align `contracts/openapi.yaml` paths, multipart/size limits for large audio files, `/encounters/:id/transcribe` `TranscriptComparison` fields, optional `patientInfo` server hydration on `/encounters/:id/verify`, and `audit-logs` role scope (`doctor` vs `clinic_admin`).
+2. **Model Registry Readiness Sync (`models/registry.json` vs `evaluation/EXPERIMENT_REGISTRY.md`):** Update `clinical_ie_free` readiness note once retrained/validated on OOD clinical fixtures.
 3. **Partial i18n Coverage:** Primary workstation components consume `useTranslation()`, while secondary modals and landing sections retain English defaults.
 4. **Type-Shape Cleanup in `src/types.ts`:** `PatientInfo` retains backward-compatible `sex`/`gender` and optional `encounterType` aliases mapped by `server/routes/v1/patients.ts`.
 
@@ -422,7 +420,7 @@ MedScribeAI/
 ├── render.yaml                   # Render deployment Blueprint
 ├── server.ts                     # Express entrypoint (mounts server/app.ts)
 ├── server/                       # Modular backend platform (auth, encounters, pipeline, approvals, exports, compat.ts)
-├── migrations/                   # PostgreSQL migrations 001..003 (immutability triggers & schema)
+├── migrations/                   # PostgreSQL migrations 001..004 (immutability triggers, rejected status & revoked_tokens)
 ├── contracts/openapi.yaml        # OpenAPI 3.1.0 specification
 ├── inference/                    # Stateless Python FastAPI inference service + tests
 ├── models/                       # Model registry & adapter manifests
@@ -466,7 +464,7 @@ Executed and verified on consolidated `main` (2026-12-04, `VERIFIED BY TEST` —
 | Command | Underlying Script | Scope & Verification Boundary |
 |---|---|---|
 | `npm run lint` | `tsc --noEmit` | TypeScript compilation across frontend & backend |
-| `npm run db:check` | `tsx server/db/migrate.ts --check` | Static SQL check for `migrations/001..003` (live Postgres not executed) |
+| `npm run db:check` | `tsx server/db/migrate.ts --check` | Static SQL check for `migrations/001..004` (live Postgres not executed without `DATABASE_URL`) |
 | `npm test` | `vitest run` | All frontend + backend suites (`MemoryClinicalStore` / mocked `fetch`) |
 | `python -m pytest evaluation/tests inference/tests -v` | `pytest` | Python evaluation & stateless FastAPI inference unit suites |
 | `npm run build` | `vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs` | Frontend Vite bundle (`dist/`) + backend Node bundle (`dist/server.cjs`) |

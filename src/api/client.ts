@@ -29,6 +29,36 @@ export class ApiError extends Error {
 
 let inMemoryAuthToken: string | null = null;
 let inMemoryActiveClinicId: string | null = null;
+export const MAX_AUDIO_FILE_BYTES = 10 * 1024 * 1024; // 10 MB aligned with backend MAX_AUDIO_BYTES
+let defaultRequestTimeoutMs = 30000;
+
+export function setRequestTimeoutMs(ms: number): void {
+  defaultRequestTimeoutMs = ms;
+}
+
+export function estimateBase64Bytes(base64Str: string): number {
+  const commaIdx = base64Str.indexOf(',');
+  const payload =
+    commaIdx !== -1 && base64Str.slice(0, commaIdx).includes('base64')
+      ? base64Str.slice(commaIdx + 1)
+      : base64Str;
+  const cleaned = payload.replace(/\s+/g, '');
+  if (!cleaned) return 0;
+  let padding = 0;
+  if (cleaned.endsWith('==')) padding = 2;
+  else if (cleaned.endsWith('=')) padding = 1;
+  return Math.max(0, Math.floor((cleaned.length * 3) / 4) - padding);
+}
+
+export function assertClientAudioWithinLimit(audioBase64: string): void {
+  if (estimateBase64Bytes(audioBase64) > MAX_AUDIO_FILE_BYTES) {
+    throw new ApiError(
+      413,
+      'Audio file exceeds the 10 MB upload limit. Please select a smaller recording.',
+      'PAYLOAD_TOO_LARGE'
+    );
+  }
+}
 
 export function setAuthToken(token: string | null): void {
   inMemoryAuthToken = token;
@@ -49,6 +79,13 @@ export function getActiveClinicId(): string {
 export async function fileToBase64(file: File): Promise<string> {
   if (!file || file.size === 0) {
     throw new ApiError(400, 'Selected audio file is empty.', 'EMPTY_AUDIO_FILE');
+  }
+  if (file.size > MAX_AUDIO_FILE_BYTES) {
+    throw new ApiError(
+      413,
+      'Audio file exceeds the 10 MB upload limit. Please select a smaller recording.',
+      'PAYLOAD_TOO_LARGE'
+    );
   }
 
   return new Promise<string>((resolve, reject) => {
@@ -83,13 +120,42 @@ function buildHeaders(isJson = true, extra?: HeadersInit): HeadersInit {
   return headers;
 }
 
-async function requestJson<T>(url: string, init: RequestInit = {}): Promise<T> {
+async function requestJson<T>(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = defaultRequestTimeoutMs
+): Promise<T> {
   const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData;
-  const response = await fetch(url, {
-    credentials: 'include',
-    ...init,
-    headers: buildHeaders(!isFormData, init.headers),
-  });
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  let timedOut = false;
+  const timer =
+    controller && timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : null;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      credentials: 'include',
+      ...init,
+      ...(controller && !init.signal ? { signal: controller.signal } : {}),
+      headers: buildHeaders(!isFormData, init.headers),
+    });
+  } catch (err) {
+    if (timedOut || (err instanceof Error && err.name === 'AbortError')) {
+      throw new ApiError(
+        408,
+        'Request timed out. Your transcript and audio inputs are preserved — please retry.',
+        'REQUEST_TIMEOUT'
+      );
+    }
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 
   if (!response.ok) {
     let safeMessage = `Request failed (${response.status})`;
@@ -557,6 +623,7 @@ export const apiClient = {
     if (!resolvedBase64) {
       throw new ApiError(400, 'Audio input or transcript text is required.', 'AUDIO_REQUIRED');
     }
+    assertClientAudioWithinLimit(resolvedBase64);
 
     const bodyPayload: Record<string, unknown> = {
       audioBase64: resolvedBase64,
@@ -683,6 +750,24 @@ export const apiClient = {
     return normalizeVersionRecord(data);
   },
 
+  async patchDraftVersion(
+    encounterId: string,
+    versionId: string,
+    payload: {
+      soapNote: SOAPNote;
+      expectedContentHash?: string;
+    }
+  ): Promise<SOAPVersionRecord> {
+    const data = await requestJson<unknown>(
+      `/api/v1/encounters/${encodeURIComponent(encounterId)}/versions/${encodeURIComponent(versionId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+    return normalizeVersionRecord(data);
+  },
+
   // Doctor Approval / Rejection Gate (strictly sends noteVersionId + contentHash matching server Zod schema)
   async approveEncounter(
     encounterId: string,
@@ -773,6 +858,9 @@ export const apiClient = {
 
   // Compatibility adapter for /api/medscribe/generate + optional v1 pipeline
   async generateSOAP(payload: GenerateSOAPRequest): Promise<SOAPNote> {
+    if (payload.audioBase64) {
+      assertClientAudioWithinLimit(payload.audioBase64);
+    }
     if (payload.useV1Pipeline) {
       try {
         return await this.draftSOAP({

@@ -24,7 +24,7 @@ services:
       - key: JSON_BODY_LIMIT
         value: 1mb
       - key: AUDIO_JSON_LIMIT
-        value: 12mb
+        value: 16mb
       - key: MAX_AUDIO_BYTES
         value: "10485760"
       - key: SOAP_PROVIDER

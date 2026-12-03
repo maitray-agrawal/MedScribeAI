@@ -171,10 +171,23 @@ export class PgClinicalStore implements ClinicalStore {
 
   async revokeToken(jti: string, expiresAtIso: string): Promise<void> {
     this.revokedTokensFallback.set(jti, Date.parse(expiresAtIso));
+    await this.pool.query(
+      `INSERT INTO revoked_tokens (jti, expires_at)
+       VALUES ($1, $2::timestamptz)
+       ON CONFLICT (jti) DO UPDATE SET expires_at = EXCLUDED.expires_at`,
+      [jti, expiresAtIso]
+    );
   }
 
   async isTokenRevoked(jti: string): Promise<boolean> {
-    return this.revokedTokensFallback.has(jti);
+    if (this.revokedTokensFallback.has(jti)) {
+      return true;
+    }
+    const res = await this.pool.query(
+      'SELECT 1 FROM revoked_tokens WHERE jti = $1 AND expires_at > NOW() LIMIT 1',
+      [jti]
+    );
+    return (res.rowCount ?? 0) > 0;
   }
 
   async getClinic(clinicId: string): Promise<ClinicRecord | null> {

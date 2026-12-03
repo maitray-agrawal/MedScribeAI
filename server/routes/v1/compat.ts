@@ -26,6 +26,7 @@ import {
 } from '../../types/clinical';
 import { LegacyPatientInfoSchema } from '../../types/api';
 import { computeSoapContentHash } from '../../utils/crypto';
+import { assertAudioBase64WithinLimit, detectScriptLabel } from '../../utils/audio';
 import { parseBody } from '../validate';
 
 const StandaloneTranscribeSchema = z.object({
@@ -160,6 +161,7 @@ export function createCompatRouter(deps: CompatRouterDeps): Router {
     async (req: AuthenticatedRequest, res, next) => {
       try {
         const body = parseBody(StandaloneTranscribeSchema, req.body);
+        assertAudioBase64WithinLimit(body.audioBase64, config.maxAudioBytes);
         if (body.encounterId) {
           await authorizeEncounter(store, body.encounterId, req.auth!);
         }
@@ -182,13 +184,15 @@ export function createCompatRouter(deps: CompatRouterDeps): Router {
 
         res.status(200).json({
           rawText: asr.rawText,
+          rawTranscript: asr.rawText,
           normalizedText: post.postprocessedText,
           postprocessedText: post.postprocessedText,
           language: detectedLanguage,
-          script: 'Latin',
+          script: detectScriptLabel(asr.rawText),
           uncertainSpans: [],
           warnings: [],
           manualReviewRequired: true,
+          source: 'audio',
           modelId: asr.modelId,
         });
       } catch (err) {
@@ -273,9 +277,24 @@ export function createCompatRouter(deps: CompatRouterDeps): Router {
   ) => {
     const body = parseBody(VerifyRequestSchema, req.body);
     let transcriptId: string | null = body.transcriptId ?? null;
+    let patientContext = body.patientInfo || {};
 
     if (encounterId) {
-      await authorizeEncounter(store, encounterId, req.auth!);
+      const encounter = await authorizeEncounter(store, encounterId, req.auth!);
+      const patient = await store.getPatient(encounter.patientId);
+      if (patient) {
+        // Hydrate authoritative persisted patient context server-side, filling gaps only from request payload
+        patientContext = {
+          id: patient.id,
+          name: patient.fullName || patientContext.name,
+          age: patient.dobOrAge || patientContext.age,
+          sex: patient.sex ?? patientContext.sex,
+          medicalHistory: patient.medicalHistory ?? patientContext.medicalHistory,
+          currentMedications: patient.currentMedications ?? patientContext.currentMedications,
+          knownAllergies: patient.knownAllergies ?? patientContext.knownAllergies,
+          encounterType: encounter.encounterType || patientContext.encounterType,
+        };
+      }
       if (!transcriptId) {
         const transcripts = await store.listTranscripts(encounterId);
         transcriptId = transcripts[0]?.id ?? null;
@@ -287,7 +306,7 @@ export function createCompatRouter(deps: CompatRouterDeps): Router {
       transcriptId,
       transcriptText: body.transcript,
       soapNote: body.soapNote,
-      patientContext: body.patientInfo || {},
+      patientContext,
     });
 
     return {
@@ -334,6 +353,9 @@ export function createCompatRouter(deps: CompatRouterDeps): Router {
     async (req: AuthenticatedRequest, res, next) => {
       try {
         const body = parseBody(StandaloneDraftRequestSchema, req.body);
+        if (body.audioBase64) {
+          assertAudioBase64WithinLimit(body.audioBase64, config.maxAudioBytes);
+        }
         const useQwen =
           body.provider === 'qwen' ||
           (body.provider === 'auto' && Boolean(config.inferenceBaseUrl));

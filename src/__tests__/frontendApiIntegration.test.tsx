@@ -6,9 +6,11 @@ import { FHIRExportModal } from '../components/soap-note/FHIRExportModal';
 import {
   apiClient,
   ApiError,
+  MAX_AUDIO_FILE_BYTES,
   normalizeSOAPNoteResponse,
   setActiveClinicId,
   setAuthToken,
+  setRequestTimeoutMs,
 } from '../api/client';
 import type { PatientInfo, SOAPNote } from '../types';
 
@@ -69,6 +71,7 @@ describe('A5 Post-Merge Frontend/API Integration & Clinical Safety Suite (Mocked
   });
 
   afterEach(() => {
+    setRequestTimeoutMs(30000);
     setAuthToken(null);
     setActiveClinicId(null);
   });
@@ -491,5 +494,153 @@ describe('A5 Post-Merge Frontend/API Integration & Clinical Safety Suite (Mocked
     const serializedConsole = JSON.stringify([...logSpy.mock.calls, ...errSpy.mock.calls]);
     expect(serializedConsole).not.toContain('Confidential Synthetic Name');
     expect(serializedConsole).not.toContain('Synthetic transcript PHI phrase');
+  });
+
+  it('10. fails closed in FHIRExportModal when server FHIR export fails (500/network) for encounter-backed notes', async () => {
+    const approvedSoap: SOAPNote = {
+      ...draftSoapFixture,
+      workflow_status: 'approved',
+      version: 2,
+      version_id: 'ver-approved-1',
+      content_hash: 'e'.repeat(64),
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      json: async () => ({ error: 'DB_ERROR', code: 'MODEL_UNAVAILABLE' }),
+    } as Response);
+
+    render(
+      <FHIRExportModal
+        patientInfo={syntheticPatient}
+        soapNote={approvedSoap}
+        encounterId="enc-live-1"
+        onClose={() => {}}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Clinical service temporarily unavailable/i)).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: /Copy JSON/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Download Bundle/i })).toBeDisabled();
+  });
+
+  it('11. rejects oversized (>10 MB) audio in UI and apiClient with 413 PAYLOAD_TOO_LARGE without silent truncation', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    const oversizedBytes = MAX_AUDIO_FILE_BYTES + 1024;
+    const hugeBase64 = 'A'.repeat(Math.ceil((oversizedBytes * 4) / 3));
+    let clientErr: unknown;
+    try {
+      await apiClient.transcribeAudio({
+        audioBase64: hugeBase64,
+        audioMimeType: 'audio/wav',
+      });
+    } catch (err) {
+      clientErr = err;
+    }
+    expect(clientErr).toBeInstanceOf(ApiError);
+    expect((clientErr as ApiError).status).toBe(413);
+    expect((clientErr as ApiError).code).toBe('PAYLOAD_TOO_LARGE');
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    render(<App />);
+    fireEvent.click(screen.getAllByRole('button', { name: /Launch Workstation/i })[0]);
+    const fileInput = document.querySelector('input[type="file"][accept="audio/*"]') as HTMLInputElement;
+    const hugeFile = new File(['x'], 'too_large.wav', { type: 'audio/wav' });
+    Object.defineProperty(hugeFile, 'size', { value: MAX_AUDIO_FILE_BYTES + 1 });
+    fireEvent.change(fileInput, { target: { files: [hugeFile] } });
+
+    await waitFor(() => {
+      expect(screen.getByText(/Audio file exceeds the 10 MB upload limit/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByText('too_large.wav')).not.toBeInTheDocument();
+  });
+
+  it('12. handles network timeout via AbortController while keeping user draft inputs safe', async () => {
+    setRequestTimeoutMs(20);
+    vi.spyOn(globalThis, 'fetch').mockImplementationOnce(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted', 'AbortError'));
+          });
+        })
+    );
+
+    let caught: unknown;
+    try {
+      await apiClient.getEncounter('enc-timeout');
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(ApiError);
+    expect((caught as ApiError).status).toBe(408);
+    expect((caught as ApiError).code).toBe('REQUEST_TIMEOUT');
+  });
+
+  it('13. surfaces 409 stale version / wrong content hash / missing transcript, approved immutability, and 403 audit-log denial cleanly', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          error: 'Content hash mismatch: draft was modified or hash does not match active version',
+          code: 'STALE_VERSION',
+        }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          error: 'Cannot PATCH an APPROVED note version; create a new DRAFT revision instead.',
+          code: 'STALE_VERSION',
+        }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          error: 'Transcript required before extraction',
+          code: 'TRANSCRIPT_REQUIRED',
+        }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        json: async () => ({
+          error: 'Insufficient role privileges for audit logs',
+          code: 'FORBIDDEN',
+        }),
+      } as Response);
+
+    await expect(
+      apiClient.approveEncounter('enc-1', {
+        noteVersionId: 'ver-1',
+        contentHash: '0'.repeat(64),
+      })
+    ).rejects.toMatchObject({ status: 409, code: 'STALE_VERSION' });
+
+    await expect(
+      apiClient.patchDraftVersion('enc-1', 'ver-approved-1', {
+        soapNote: draftSoapFixture,
+        expectedContentHash: 'b'.repeat(64),
+      })
+    ).rejects.toMatchObject({ status: 409, code: 'STALE_VERSION' });
+
+    await expect(apiClient.extractIE({ encounterId: 'enc-1' })).rejects.toMatchObject({
+      status: 409,
+      code: 'TRANSCRIPT_REQUIRED',
+    });
+
+    await expect(apiClient.listAuditEvents('enc-1', 'clinic-1')).rejects.toMatchObject({
+      status: 403,
+      code: 'FORBIDDEN',
+    });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(4);
   });
 });

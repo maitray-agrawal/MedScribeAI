@@ -10,6 +10,7 @@ import { HttpError } from '../middleware/security';
 import { SessionClaims } from '../types/auth';
 import { TranscriptRecord } from '../types/clinical';
 import { AuditService } from './auditService';
+import { assertAudioBase64WithinLimit } from '../utils/audio';
 
 export class TranscriptionService {
   constructor(
@@ -31,6 +32,10 @@ export class TranscriptionService {
     if (!encounter) throw new HttpError(404, 'Encounter not found', 'NOT_FOUND');
     if (actor.role !== 'super_admin' && encounter.clinicId !== actor.clinicId) {
       throw new HttpError(403, 'Cross-clinic access forbidden', 'TENANT_FORBIDDEN');
+    }
+    if (input.sizeBytes > this.config.maxAudioBytes) {
+      const maxMb = Math.round((this.config.maxAudioBytes / (1024 * 1024)) * 10) / 10;
+      throw new HttpError(413, `Audio file size exceeds the maximum ${maxMb} MB limit.`, 'PAYLOAD_TOO_LARGE');
     }
 
     const storageKey = `clinics/${encounter.clinicId}/encounters/${encounter.id}/${randomUUID()}`;
@@ -92,6 +97,9 @@ export class TranscriptionService {
       rawText = input.manualText.trim();
       sourceType = 'manual';
     } else {
+      if (input.audioBase64) {
+        assertAudioBase64WithinLimit(input.audioBase64, this.config.maxAudioBytes);
+      }
       sourceType = 'asr';
       let mimeType = input.audioMimeType || 'audio/webm';
       let audioUrl: string | undefined;

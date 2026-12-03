@@ -10,6 +10,7 @@ import {
   V1CreateDraftRequestSchema,
 } from '../../types/api';
 import { parseBody } from '../validate';
+import { detectScriptLabel } from '../../utils/audio';
 
 export function createPipelineRouter(
   transcriptionService: TranscriptionService,
@@ -55,7 +56,17 @@ export function createPipelineRouter(
           req.auth!,
           req.ip
         );
-        res.status(201).json(transcript);
+        res.status(201).json({
+          ...transcript,
+          rawTranscript: transcript.rawText,
+          normalizedText: transcript.postprocessedText ?? transcript.rawText,
+          language: transcript.languageCode ?? body.languageHint ?? body.language ?? 'en',
+          script: detectScriptLabel(transcript.rawText),
+          uncertainSpans: [],
+          warnings: [],
+          manualReviewRequired: transcript.sourceType === 'asr',
+          source: transcript.sourceType === 'manual' ? 'manual' : 'audio',
+        });
       } catch (err) {
         next(err);
       }

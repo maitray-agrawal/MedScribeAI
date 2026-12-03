@@ -63,7 +63,7 @@ export const AudioUploadUrlRequestSchema = z.object({
       (val) => ['audio/webm', 'audio/wav', 'audio/mp3', 'audio/mpeg', 'audio/ogg', 'audio/mp4', 'audio/m4a'].includes(val),
       'Unsupported audio MIME type'
     ),
-  sizeBytes: z.number().int().min(1).max(26214400),
+  sizeBytes: z.number().int().min(1).max(10485760),
   sha256: z.string().regex(/^[a-f0-9]{64}$/i).optional(),
 });
 

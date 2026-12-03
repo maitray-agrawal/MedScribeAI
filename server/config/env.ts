@@ -68,7 +68,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     enableTranscriptPostprocessing: parseBool(env.ENABLE_TRANSCRIPT_POSTPROCESSING, false),
     serveFrontend: parseBool(env.SERVE_FRONTEND, true),
     jsonBodyLimit: env.JSON_BODY_LIMIT?.trim() || '1mb',
-    audioJsonLimit: env.AUDIO_JSON_LIMIT?.trim() || '12mb',
+    audioJsonLimit: env.AUDIO_JSON_LIMIT?.trim() || '16mb',
     maxAudioBytes: Number.parseInt(env.MAX_AUDIO_BYTES || String(10 * 1024 * 1024), 10) || 10 * 1024 * 1024,
     rateLimitMax: Number.parseInt(env.RATE_LIMIT_MAX || '120', 10) || 120,
     rateLimitWindowMs: Number.parseInt(env.RATE_LIMIT_WINDOW_MS || '60000', 10) || 60000,

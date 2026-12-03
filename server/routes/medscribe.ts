@@ -5,6 +5,7 @@ import { GeminiSOAPService } from '../services/geminiSoapService';
 import { LegacyGenerateRequestSchema } from '../types/api';
 import { SOAPNoteSchema } from '../types/clinical';
 import { logError, RequestWithMeta } from '../utils/logger';
+import { assertAudioBase64WithinLimit } from '../utils/audio';
 
 export function createMedscribeRouter(
   geminiService: GeminiSOAPService,
@@ -26,13 +27,10 @@ export function createMedscribeRouter(
 
     const { patientInfo, transcript, audioBase64, audioMimeType } = parsed.data;
     if (audioBase64) {
-      const approxBytes = Math.ceil((audioBase64.length * 3) / 4);
-      if (approxBytes > config.maxAudioBytes) {
-        res.status(413).json({
-          error: 'Uploaded audio exceeds the allowed size limit.',
-          code: 'PAYLOAD_TOO_LARGE',
-          requestId: req.requestId,
-        });
+      try {
+        assertAudioBase64WithinLimit(audioBase64, config.maxAudioBytes);
+      } catch (err) {
+        next(err);
         return;
       }
     }

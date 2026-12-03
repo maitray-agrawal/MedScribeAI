@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { SAMPLE_SCENARIOS } from '../data/sampleScenarios';
 import { TranscriptComparison } from '../types';
 import { Mic, MicOff, Upload, Sparkles, Trash2, Play, Pause, AlertCircle, RefreshCw, Cpu, AlertTriangle, Check } from 'lucide-react';
+import { MAX_AUDIO_FILE_BYTES } from '../api/client';
 import { useTranslation } from '../i18n';
 
 interface TranscriptInputProps {
@@ -11,6 +12,7 @@ interface TranscriptInputProps {
   onSelectScenario: (scenarioId: string) => void;
   onGenerateSOAP: (audioData?: { base64: string; mimeType: string }) => void;
   onTranscribeAudioFile?: (payload: { file?: File; base64: string; mimeType: string }) => void;
+  onAudioValidationError?: (message: string) => void;
   asrComparison?: TranscriptComparison | null;
   isTranscribing?: boolean;
   isGenerating: boolean;
@@ -23,6 +25,7 @@ export const TranscriptInput: React.FC<TranscriptInputProps> = ({
   onSelectScenario,
   onGenerateSOAP,
   onTranscribeAudioFile,
+  onAudioValidationError,
   asrComparison,
   isTranscribing = false,
   isGenerating,
@@ -110,8 +113,14 @@ export const TranscriptInput: React.FC<TranscriptInputProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 25 * 1024 * 1024) {
-      alert('Audio file size exceeds 25MB. Please choose a smaller audio file.');
+    if (file.size > MAX_AUDIO_FILE_BYTES) {
+      e.target.value = '';
+      const msg = 'Audio file exceeds the 10 MB upload limit. Please select a smaller recording.';
+      if (onAudioValidationError) {
+        onAudioValidationError(msg);
+      } else {
+        alert(msg);
+      }
       return;
     }
 

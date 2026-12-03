@@ -45,12 +45,12 @@ export const FHIRExportModal: React.FC<FHIRExportModalProps> = ({
         })
         .catch((err) => {
           if (!active) return;
-          if (err instanceof ApiError && (err.status === 409 || err.status === 403)) {
-            setFhirBundle(null);
-            setBlockReason(err.message);
-            return;
-          }
-          setFhirBundle(exportToFHIRBundle(patientInfo, soapNote));
+          setFhirBundle(null);
+          setBlockReason(
+            err instanceof ApiError
+              ? err.message
+              : 'Authoritative server FHIR export failed. Retry once the server connection is restored.'
+          );
         });
     } else {
       setFhirBundle(exportToFHIRBundle(patientInfo, soapNote));

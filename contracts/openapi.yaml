@@ -529,10 +529,91 @@ paths:
                 rawText: Patient has no chest pain and denies fever. Mild sore throat for 2 days.
                 postprocessedText: null
                 createdAt: "2026-12-04T00:00:00.000Z"
+  /api/v1/audio/transcribe:
+    post:
+      tags: [Transcripts]
+      summary: Standalone ASR transcription (JSON base64 up to 10 MB decoded / 16 MB JSON envelope; manualReviewRequired=true)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [audioBase64]
+              properties:
+                encounterId: { type: string, format: uuid }
+                audioBase64: { type: string }
+                audioMimeType: { type: string, default: audio/webm }
+                language: { type: string }
+                languageHint: { type: string }
+      responses:
+        "200":
+          description: TranscriptComparison JSON
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TranscriptComparison" }
+        "413":
+          description: Audio exceeds configured 10 MB binary limit (PAYLOAD_TOO_LARGE)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /api/v1/ie/extract:
+    post:
+      tags: [Transcripts]
+      summary: Standalone Clinical IE extraction returning candidate-only entities and normalized concepts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transcript]
+              properties:
+                transcript: { type: string }
+                languageCode: { type: string }
+      responses:
+        "200":
+          description: Candidate-only IE results
+  /api/v1/verify:
+    post:
+      tags: [Notes]
+      summary: Standalone deterministic quote/span verification and drug safety check
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transcript, soapNote]
+              properties:
+                transcript: { type: string }
+                transcriptId: { type: string, format: uuid }
+                soapNote: { $ref: "#/components/schemas/SOAPNote" }
+                patientInfo: { $ref: "#/components/schemas/PatientInfoInput" }
+      responses:
+        "200":
+          description: Verification evidence spans and safety alerts
+  /api/v1/soap/draft:
+    post:
+      tags: [Notes]
+      summary: Standalone authenticated SOAP draft generation (always returns workflow_status=draft)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LegacyGenerateRequest" }
+      responses:
+        "200":
+          description: Draft SOAP note bundle
+        "413":
+          description: Audio exceeds configured 10 MB binary limit (PAYLOAD_TOO_LARGE)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /api/v1/encounters/{encounterId}/transcribe:
     post:
       tags: [Transcripts]
-      summary: Transcribe uploaded audio via ASR adapter or persist manual transcript
+      summary: Transcribe uploaded audio (up to 10 MB binary) via ASR adapter or persist manual transcript; returns TranscriptRecord + TranscriptComparison fields
       parameters:
         - $ref: "#/components/parameters/EncounterId"
       requestBody:
@@ -547,13 +628,14 @@ paths:
                 audioBase64: { type: string }
                 audioMimeType: { type: string }
                 languageHint: { type: string }
+                language: { type: string }
             example:
               audioAssetId: 66666666-6666-4666-8666-666666666666
               audioMimeType: audio/wav
               languageHint: en
       responses:
         "201":
-          description: Immutable transcript version created
+          description: Immutable transcript version created with comparison metadata
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TranscriptRecord" }
@@ -565,14 +647,75 @@ paths:
                 sourceType: asr
                 languageCode: en
                 rawText: Patient has no chest pain and denies fever. Mild sore throat for 2 days.
+                rawTranscript: Patient has no chest pain and denies fever. Mild sore throat for 2 days.
+                normalizedText: Patient has no chest pain and denies fever. Mild sore throat for 2 days.
                 postprocessedText: null
+                language: en
+                script: Latin
+                uncertainSpans: []
+                warnings: []
+                manualReviewRequired: true
+                source: audio
                 createdAt: "2026-12-04T00:00:00.000Z"
+        "413":
+          description: Audio exceeds configured 10 MB binary limit (PAYLOAD_TOO_LARGE)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
         "503":
           description: ASR model unavailable
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /api/v1/encounters/{encounterId}/extract:
+    post:
+      tags: [Transcripts]
+      summary: Encounter-scoped Clinical IE and candidate normalization
+      parameters:
+        - $ref: "#/components/parameters/EncounterId"
+      responses:
+        "200":
+          description: Candidate-only IE results
+        "409":
+          description: Transcript required (TRANSCRIPT_REQUIRED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /api/v1/encounters/{encounterId}/verify:
+    post:
+      tags: [Notes]
+      summary: Encounter-scoped verification hydrating authoritative persisted patient context server-side
+      parameters:
+        - $ref: "#/components/parameters/EncounterId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transcript, soapNote]
+              properties:
+                transcript: { type: string }
+                transcriptId: { type: string, format: uuid }
+                soapNote: { $ref: "#/components/schemas/SOAPNote" }
+                patientInfo: { $ref: "#/components/schemas/PatientInfoInput" }
+      responses:
+        "200":
+          description: Verification evidence spans and safety alerts
   /api/v1/encounters/{encounterId}/draft:
+    patch:
+      tags: [Notes]
+      summary: Update latest unapproved draft/in_review note version for encounter (fails 409 on approved)
+      parameters:
+        - $ref: "#/components/parameters/EncounterId"
+      responses:
+        "200":
+          description: Updated draft NoteVersion
+        "409":
+          description: Cannot PATCH approved version (STALE_VERSION)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
     post:
       tags: [Notes]
       summary: Generate evidence-grounded v1 DRAFT NoteVersion (null missing fields + missing_information; quote+span gate)
@@ -657,6 +800,23 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/V1DraftResponse" }
+  /api/v1/encounters/{encounterId}/versions:
+    get:
+      tags: [Notes]
+      summary: List NoteVersions for an encounter
+      parameters:
+        - $ref: "#/components/parameters/EncounterId"
+      responses:
+        "200":
+          description: Encounter note versions
+    post:
+      tags: [Notes]
+      summary: Create a new unapproved draft NoteVersion for an encounter (never auto-approved)
+      parameters:
+        - $ref: "#/components/parameters/EncounterId"
+      responses:
+        "201":
+          description: Created draft NoteVersion
   /api/v1/encounters/{encounterId}/approve:
     post:
       tags: [Notes]
@@ -674,6 +834,56 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/NoteVersion" }
+        "403":
+          description: Doctor role required (FORBIDDEN)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409":
+          description: Stale version or contentHash mismatch (STALE_VERSION)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /api/v1/encounters/{encounterId}/reject:
+    post:
+      tags: [Notes]
+      summary: Encounter-scoped doctor rejection endpoint bound to noteVersionId and contentHash
+      parameters:
+        - $ref: "#/components/parameters/EncounterId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [noteVersionId, contentHash, reason]
+              properties:
+                noteVersionId: { type: string, format: uuid }
+                contentHash: { type: string, minLength: 64, maxLength: 64 }
+                reason: { type: string }
+      responses:
+        "200":
+          description: Rejected NoteVersion
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NoteVersion" }
+  /api/v1/encounters/{encounterId}/versions/latest/fhir:
+    get:
+      tags: [Exports]
+      summary: Export latest encounter version as FHIR R4 Bundle (strictly returns 409 NOT_APPROVED unless latest version is approved)
+      parameters:
+        - $ref: "#/components/parameters/EncounterId"
+      responses:
+        "200":
+          description: FHIR R4 Bundle
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FhirBundle" }
+        "409":
+          description: Latest version not approved (NOT_APPROVED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /api/v1/encounters/{encounterId}/versions/{versionId}/fhir:
     get:
       tags: [Exports]
@@ -894,9 +1104,12 @@ paths:
   /api/v1/clinics/{clinicId}/audit-logs:
     get:
       tags: [Audit]
-      summary: Paginated non-PHI audit trail for Clinic Admin / Super Admin
+      summary: Paginated non-PHI audit trail for Clinic Admin / Super Admin (least-privilege; doctor/receptionist/patient receive 403 FORBIDDEN)
       parameters:
         - $ref: "#/components/parameters/ClinicId"
+        - name: encounterId
+          in: query
+          schema: { type: string, format: uuid }
         - name: limit
           in: query
           schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
@@ -910,12 +1123,20 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [logs, total]
+                required: [logs, events, total]
                 properties:
                   logs:
                     type: array
                     items: { $ref: "#/components/schemas/AuditLogEntry" }
+                  events:
+                    type: array
+                    items: { $ref: "#/components/schemas/AuditLogEntry" }
                   total: { type: integer }
+        "403":
+          description: Audit log access restricted to super_admin and clinic_admin (FORBIDDEN)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
               example:
                 logs:
                   - id: 99999999-9999-4999-8999-999999999999
@@ -1153,6 +1374,21 @@ components:
         currentVersionId: { type: [string, "null"], format: uuid }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    TranscriptComparison:
+      type: object
+      required: [rawText, normalizedText, language, script, manualReviewRequired]
+      properties:
+        rawText: { type: string }
+        rawTranscript: { type: string }
+        normalizedText: { type: string }
+        postprocessedText: { type: [string, "null"] }
+        language: { type: string }
+        script: { type: string, enum: [Latin, Devanagari, Mixed] }
+        uncertainSpans: { type: array, items: { type: object } }
+        warnings: { type: array, items: { type: string } }
+        manualReviewRequired: { type: boolean }
+        source: { type: string, enum: [audio, manual] }
+        modelId: { type: string }
     TranscriptRecord:
       type: object
       required: [id, encounterId, versionNumber, sourceType, rawText, createdAt]
@@ -1164,7 +1400,15 @@ components:
         sourceType: { type: string, enum: [manual, asr] }
         languageCode: { type: [string, "null"] }
         rawText: { type: string }
+        rawTranscript: { type: string }
+        normalizedText: { type: string }
         postprocessedText: { type: [string, "null"] }
+        language: { type: string }
+        script: { type: string }
+        uncertainSpans: { type: array, items: { type: object } }
+        warnings: { type: array, items: { type: string } }
+        manualReviewRequired: { type: boolean }
+        source: { type: string, enum: [audio, manual] }
         createdAt: { type: string, format: date-time }
     ApproveRequest:
       type: object

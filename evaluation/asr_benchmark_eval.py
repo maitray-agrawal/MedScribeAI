@@ -17,6 +17,24 @@ from typing import Any, Iterable
 
 SUPPORTED_LANGUAGES = ("en", "hi", "mr", "hi-en")
 
+MODEL_LANGUAGE_SUPPORT: dict[str, tuple[str, ...]] = {
+    "faster_whisper_small": ("en", "hi", "mr", "hi-en"),
+    "indic_conformer": ("hi", "mr", "hi-en"),
+}
+
+
+def is_language_supported_by_model(model_key: str, language: str) -> tuple[bool, str | None]:
+    """Return (supported, skip_reason) for a (model_key, language) pair."""
+    supported = MODEL_LANGUAGE_SUPPORT.get(model_key)
+    if supported is None:
+        return (False, f"Unknown model_key '{model_key}'")
+    if language not in supported:
+        return (
+            False,
+            f"Language '{language}' is not supported by {model_key} (supported: {list(supported)})",
+        )
+    return (True, None)
+
 REQUIRED_MANIFEST_FIELDS = (
     "sample_id",
     "audio_path",
@@ -338,18 +356,48 @@ def load_jsonl(path: str | Path) -> list[dict[str, Any]]:
     return records
 
 
+def validate_audio_metadata(record: dict[str, Any], expected_sample_rate: int = 16000) -> list[str]:
+    """Validate optional audio metadata fields when present on a manifest row."""
+    errors: list[str] = []
+    if "sample_rate" in record and record["sample_rate"] is not None:
+        try:
+            sr = int(record["sample_rate"])
+            if sr <= 0 or sr != expected_sample_rate:
+                errors.append(f"Expected sample_rate={expected_sample_rate}, got {sr}")
+        except (TypeError, ValueError):
+            errors.append(f"Invalid sample_rate: {record['sample_rate']}")
+    if "audio_duration_seconds" in record and record["audio_duration_seconds"] is not None:
+        try:
+            dur = float(record["audio_duration_seconds"])
+            if dur <= 0:
+                errors.append(f"Expected positive audio_duration_seconds, got {dur}")
+        except (TypeError, ValueError):
+            errors.append(f"Invalid audio_duration_seconds: {record['audio_duration_seconds']}")
+    return errors
+
+
 def validate_held_out_manifest(
     records: list[dict[str, Any]],
     dev_records: list[dict[str, Any]] | None = None,
     allowed_splits: tuple[str, ...] = ("test_held_out", "held_out", "test"),
+    expected_sample_rate: int = 16000,
 ) -> ManifestValidationResult:
-    """Validate provenance, consent/synthetic flag, split hygiene, and leakage."""
+    """Validate provenance, consent/synthetic flag, split hygiene, audio metadata, and leakage."""
     result = ManifestValidationResult()
     dev_speakers = {str(r.get("speaker_id", "")).strip() for r in (dev_records or []) if r.get("speaker_id")}
     dev_consultations = {
         str(r.get("consultation_id", "")).strip() for r in (dev_records or []) if r.get("consultation_id")
     }
+    dev_texts = {
+        normalize_text(str(r.get("reference_text", "")))
+        for r in (dev_records or [])
+        if r.get("reference_text")
+    }
+    dev_audio_hashes = {
+        str(r.get("audio_sha256", "")).strip() for r in (dev_records or []) if r.get("audio_sha256")
+    }
     seen_sample_ids: set[str] = set()
+    seen_audio_hashes: set[str] = set()
 
     for idx, rec in enumerate(records):
         sid = str(rec.get("sample_id") or f"row_{idx}")
@@ -378,13 +426,34 @@ def validate_held_out_manifest(
             result.excluded_records.append({"sample_id": sid, "reason": f"Non-held-out split '{split}'"})
             continue
 
+        meta_errors = validate_audio_metadata(rec, expected_sample_rate=expected_sample_rate)
+        if meta_errors:
+            result.excluded_records.append({"sample_id": sid, "reason": "; ".join(meta_errors)})
+            continue
+
+        audio_hash = str(rec.get("audio_sha256") or "").strip()
+        if audio_hash:
+            if audio_hash in seen_audio_hashes:
+                result.excluded_records.append({"sample_id": sid, "reason": f"Duplicate audio_sha256: {audio_hash}"})
+                continue
+            seen_audio_hashes.add(audio_hash)
+            if audio_hash in dev_audio_hashes:
+                result.leakage_violations.append(
+                    f"Audio leakage on sample {sid}: audio_sha256={audio_hash} in dev split"
+                )
+
         speaker = str(rec["speaker_id"]).strip()
         consult = str(rec["consultation_id"]).strip()
+        norm_ref = normalize_text(str(rec["reference_text"]))
         if speaker in dev_speakers:
             result.leakage_violations.append(f"Speaker leakage on sample {sid}: speaker_id={speaker} in dev split")
         if consult in dev_consultations:
             result.leakage_violations.append(
                 f"Consultation leakage on sample {sid}: consultation_id={consult} in dev split"
+            )
+        if norm_ref and norm_ref in dev_texts:
+            result.leakage_violations.append(
+                f"Transcript leakage on sample {sid}: reference_text duplicates dev split"
             )
 
         result.eligible_records.append(rec)

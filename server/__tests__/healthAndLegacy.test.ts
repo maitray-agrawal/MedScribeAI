@@ -84,19 +84,19 @@ describe('Health, Legacy Compatibility & Hardening Controls', () => {
       .post('/api/v1/auth/login')
       .send({ email: 'a@b.com', password: 'x'.repeat(2048) });
     expect(oversizedGeneral.status).toBe(413);
-    expect(oversizedGeneral.body.code).toBe('VALIDATION_ERROR');
+    expect(oversizedGeneral.body.code).toBe('PAYLOAD_TOO_LARGE');
 
     const oversizedAudioJson = await request(app)
       .post('/api/medscribe/generate')
       .send({ transcript: 'a'.repeat(5000) });
     expect(oversizedAudioJson.status).toBe(413);
-    expect(oversizedAudioJson.body.code).toBe('VALIDATION_ERROR');
+    expect(oversizedAudioJson.body.code).toBe('PAYLOAD_TOO_LARGE');
 
     const oversizedAudioBytes = await request(app)
       .post('/api/medscribe/generate')
       .send({ audioBase64: Buffer.alloc(1500, 1).toString('base64') });
     expect(oversizedAudioBytes.status).toBe(413);
-    expect(oversizedAudioBytes.body.code).toBe('VALIDATION_ERROR');
+    expect(oversizedAudioBytes.body.code).toBe('PAYLOAD_TOO_LARGE');
   });
 
   it('validates Gemini JSON with Zod and returns structured error on malformed model output without crashing', async () => {

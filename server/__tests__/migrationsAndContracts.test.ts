@@ -45,11 +45,11 @@ describe('Migrations, OpenAPI Contract, Model Registry & Render Deployment Confi
       expect(openapi).toContain(item);
     }
 
-    const adapterCode = fs.readFileSync(
-      path.join(process.cwd(), 'server', 'adapters', 'geminiSoapAdapter.ts'),
+    const serviceCode = fs.readFileSync(
+      path.join(process.cwd(), 'server', 'services', 'geminiSoapService.ts'),
       'utf8'
     );
-    expect(adapterCode).not.toContain('aistudio-build');
+    expect(serviceCode).not.toContain('aistudio-build');
   });
 
   it('verifies models/registry.json flags Render free-tier transformer limits and DEC-05', () => {

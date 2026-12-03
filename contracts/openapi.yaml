@@ -522,6 +522,57 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
   /api/v1/encounters/{encounterId}/draft:
+    post:
+      tags: [Pipeline, Approvals]
+      summary: Create a v1 evidence-grounded draft NoteVersion (missing fields null + missing_information; deterministic evidence gate enforced)
+      parameters:
+        - $ref: "#/components/parameters/EncounterId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                transcriptVersionId: { type: string, format: uuid }
+                provider: { type: string, enum: [gemini, qwen, auto] }
+                soapDraft: { $ref: "#/components/schemas/V1SOAPDraft" }
+                facts:
+                  type: array
+                  items: { $ref: "#/components/schemas/ClinicalFact" }
+      responses:
+        "201":
+          description: Grounded v1 NoteVersion draft created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, soapDraft, facts, missing_information, contradictions, verifyBeforeBilling]
+                properties:
+                  version: { $ref: "#/components/schemas/NoteVersion" }
+                  soapDraft: { $ref: "#/components/schemas/V1SOAPDraft" }
+                  facts:
+                    type: array
+                    items: { $ref: "#/components/schemas/ClinicalFact" }
+                  missing_information:
+                    type: array
+                    items: { type: string }
+                  contradictions:
+                    type: array
+                    items: { type: object }
+                  safetyAlerts: { type: array, items: { type: object } }
+                  billingSuggestions: { type: array, items: { type: object } }
+                  verifyBeforeBilling: { type: boolean, const: true }
+        "409":
+          description: Stale transcript version (STALE_VERSION)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "422":
+          description: Quote mismatch or out-of-range span (QUOTE_MISMATCH)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
     patch:
       tags: [Approvals]
       summary: Doctor edits SOAP draft or billing suggestions; spawns new draft NoteVersion if latest is approved
@@ -822,6 +873,18 @@ components:
         safety_alerts: { type: array, items: { type: object } }
         meta: { type: object }
         documentation_confidence: { type: object }
+    V1SOAPDraft:
+      type: object
+      required: [subjective, objective, assessment, plan, missing_information]
+      properties:
+        subjective: { type: object }
+        objective: { type: object }
+        assessment: { type: object }
+        plan: { type: object }
+        missing_information:
+          type: array
+          items: { type: string }
+        billing_suggestions: { type: object }
     NoteVersion:
       type: object
       required: [id, encounterId, versionNumber, status, soapPayload, contentSha256, createdAt]

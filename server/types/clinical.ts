@@ -89,6 +89,70 @@ export type SafetyAlertItem = z.infer<typeof SafetyAlertSchema>;
 export const EpistemicStatusSchema = z.enum(['present', 'absent', 'uncertain']);
 export const TemporalitySchema = z.enum(['current', 'past', 'planned', 'unknown']);
 export const VerificationStatusSchema = z.enum(['supported', 'unknown', 'contradicted']);
+export const ExperiencerSchema = z.enum(['patient', 'family', 'other', 'unknown']);
+
+export const V1EvidenceRefSchema = z.object({
+  transcript_version_id: z.string().uuid(),
+  quote: z.string().min(1),
+  start_offset: z.number().int(),
+  end_offset: z.number().int(),
+});
+
+export const V1ClinicalFactSchema = z.object({
+  field_path: z.string().min(1),
+  value: z.string().min(1),
+  polarity: EpistemicStatusSchema,
+  temporality: TemporalitySchema.default('current'),
+  experiencer: ExperiencerSchema.default('patient'),
+  provenance: z.enum(['ai_extracted', 'clinician_entered']),
+  evidence: V1EvidenceRefSchema.nullable(),
+});
+
+export const V1PrescriptionSchema = z.object({
+  medication: z.string().min(1),
+  dosage: z.string().nullable(),
+  frequency: z.string().nullable(),
+  duration: z.string().nullable().optional().default(null),
+  instructions: z.string().nullable().optional().default(null),
+});
+
+export const V1SOAPDraftSchema = z.object({
+  subjective: z.object({
+    chief_complaint: z.string().nullable(),
+    history_of_present_illness: z.string().nullable(),
+    review_of_systems: z.string().nullable().optional().default(null),
+    current_medications: z.array(z.string()).default([]),
+    allergies: z.array(z.string()).default([]),
+    family_history: z.array(z.string()).default([]),
+  }),
+  objective: z.object({
+    vital_signs: z.string().nullable(),
+    physical_exam: z.string().nullable(),
+    labs_and_imaging: z.string().nullable(),
+  }),
+  assessment: z.object({
+    primary_diagnosis: z.string().nullable(),
+    differential_diagnoses: z.array(z.string()).default([]),
+    clinical_summary: z.string().nullable(),
+  }),
+  plan: z.object({
+    prescriptions: z.array(V1PrescriptionSchema).default([]),
+    diagnostic_tests_ordered: z.array(z.string()).default([]),
+    patient_education: z.string().nullable(),
+    follow_up: z.string().nullable(),
+  }),
+  missing_information: z.array(z.string()).default([]),
+  billing_suggestions: z
+    .object({
+      icd_10_codes: z.array(ICD10CodeSchema).default([]),
+      cpt_codes: z.array(CPTCodeSchema).default([]),
+    })
+    .optional(),
+});
+
+export type V1EvidenceRef = z.infer<typeof V1EvidenceRefSchema>;
+export type V1ClinicalFact = z.infer<typeof V1ClinicalFactSchema>;
+export type V1SOAPDraftPayload = z.infer<typeof V1SOAPDraftSchema>;
 
 export interface ClinicalEntity {
   text: string;

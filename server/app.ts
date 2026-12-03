@@ -42,12 +42,14 @@ import { FhirExportService } from './services/fhirExportService';
 import { PatientsService } from './services/patientsService';
 import { SoapDraftingService } from './services/soapDraftingService';
 import { TranscriptionService } from './services/transcriptionService';
+import { V1DraftGeneratorPort, V1DraftService } from './services/v1DraftService';
 import { VerificationService } from './services/verificationService';
 
 export interface AppOverrides {
   config?: Partial<ServerConfig>;
   store?: ClinicalStore;
   geminiAdapter?: GeminiSOAPGeneratorAdapter;
+  v1DraftGenerator?: V1DraftGeneratorPort;
   asrAdapter?: ASRAdapter;
   langIdAdapter?: LanguageIdAdapter;
   postprocessorAdapter?: PostprocessorAdapter;
@@ -106,6 +108,11 @@ export function createApp(overrides: AppOverrides = {}): {
   );
   const approvalsService = new ApprovalsService(store, auditService);
   const fhirExportService = new FhirExportService(store, auditService);
+  const v1DraftService = new V1DraftService(
+    store,
+    overrides.v1DraftGenerator || geminiAdapter,
+    auditService
+  );
 
   const authMw = createAuthMiddleware(config, store);
 
@@ -134,7 +141,7 @@ export function createApp(overrides: AppOverrides = {}): {
   app.use(createClinicsRouter(store, authService, auditService, authMw));
   app.use(createPatientsRouter(patientsService, authMw));
   app.use(createEncountersRouter(encountersService, authMw));
-  app.use(createPipelineRouter(transcriptionService, orchestrator, authMw));
+  app.use(createPipelineRouter(transcriptionService, orchestrator, v1DraftService, authMw));
   app.use(createApprovalsRouter(approvalsService, authMw));
   app.use(createExportsRouter(fhirExportService, authMw));
   app.use(createAuditRouter(auditService, authMw));

@@ -2,16 +2,19 @@ import { Router } from 'express';
 import { PipelineOrchestrator } from '../../adapters/pipelineOrchestrator';
 import { AuthenticatedRequest, createAuthMiddleware } from '../../middleware/auth';
 import { TranscriptionService } from '../../services/transcriptionService';
+import { V1DraftService } from '../../services/v1DraftService';
 import {
   AudioUploadUrlRequestSchema,
   GenerateDraftRequestSchema,
   TranscribeRequestSchema,
+  V1CreateDraftRequestSchema,
 } from '../../types/api';
 import { parseBody } from '../validate';
 
 export function createPipelineRouter(
   transcriptionService: TranscriptionService,
   orchestrator: PipelineOrchestrator,
+  v1DraftService: V1DraftService,
   authMw: ReturnType<typeof createAuthMiddleware>
 ): Router {
   const router = Router();
@@ -50,6 +53,26 @@ export function createPipelineRouter(
           req.ip
         );
         res.status(201).json(transcript);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/api/v1/encounters/:encounterId/draft',
+    authMw.requireAuth,
+    authMw.requireRole('doctor'),
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const body = parseBody(V1CreateDraftRequestSchema, req.body || {});
+        const draftResult = await v1DraftService.createGroundedDraft(
+          req.params.encounterId,
+          body,
+          req.auth!,
+          req.ip
+        );
+        res.status(201).json(draftResult);
       } catch (err) {
         next(err);
       }

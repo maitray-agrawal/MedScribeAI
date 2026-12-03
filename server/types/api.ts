@@ -104,3 +104,10 @@ export const ApproveNoteRequestSchema = z.object({
   contentHash: z.string().regex(/^[a-f0-9]{64}$/i, 'contentHash must be a 64-char hex SHA-256'),
   attestationNote: z.string().max(1000).optional(),
 });
+
+export const V1CreateDraftRequestSchema = z.object({
+  transcriptVersionId: z.string().uuid().optional(),
+  provider: z.enum(['gemini', 'qwen', 'auto']).default('auto'),
+  soapDraft: z.unknown().optional(),
+  facts: z.array(z.unknown()).optional(),
+});

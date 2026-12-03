@@ -37,6 +37,7 @@ export const ClinicPatchSchema = z.object({
 });
 
 export const PatientCreateSchema = z.object({
+  userId: z.string().uuid().optional(),
   mrn: z.string().trim().max(100).optional(),
   fullName: z.string().trim().min(1).max(200),
   dobOrAge: z.union([z.string().trim().min(1).max(50), z.number().finite()]),
@@ -95,6 +96,7 @@ export const BillingSuggestionInputSchema = z.object({
 
 export const DraftPatchRequestSchema = z.object({
   soapNote: SOAPNoteSchema,
+  expectedContentHash: z.string().regex(/^[a-f0-9]{64}$/i).optional(),
   billingSuggestions: z.array(BillingSuggestionInputSchema).optional(),
   acknowledgedAlertIds: z.array(z.string().uuid()).optional(),
 });
@@ -103,6 +105,12 @@ export const ApproveNoteRequestSchema = z.object({
   noteVersionId: z.string().uuid(),
   contentHash: z.string().regex(/^[a-f0-9]{64}$/i, 'contentHash must be a 64-char hex SHA-256'),
   attestationNote: z.string().max(1000).optional(),
+});
+
+export const RejectNoteRequestSchema = z.object({
+  noteVersionId: z.string().uuid(),
+  contentHash: z.string().regex(/^[a-f0-9]{64}$/i, 'contentHash must be a 64-char hex SHA-256'),
+  reason: z.string().trim().min(1).max(1000),
 });
 
 export const V1CreateDraftRequestSchema = z.object({

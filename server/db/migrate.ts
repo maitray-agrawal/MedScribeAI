@@ -18,22 +18,30 @@ const REQUIRED_TABLES = [
   'organizations',
   'clinics',
   'users',
+  'clinic_memberships',
   'patients',
   'encounters',
+  'consents',
   'audio_assets',
-  'transcripts',
+  'transcript_versions',
+  'clinical_facts',
+  'evidence_spans',
   'soap_note_versions',
-  'clinical_evidence_spans',
+  'note_approvals',
   'safety_alerts',
   'billing_suggestions',
   'model_runs',
-  'audit_logs',
+  'audit_events',
+  'model_registry',
 ];
 
 const REQUIRED_TRIGGERS = [
   'trg_soap_note_versions_immutable',
   'trg_audit_logs_append_only',
   'trg_transcripts_immutable',
+  'trg_note_approvals_immutable',
+  'trg_audit_events_append_only',
+  'trg_transcript_versions_immutable',
 ];
 
 export function loadMigrations(migrationsDir = path.join(process.cwd(), 'migrations')): MigrationFile[] {
@@ -169,9 +177,11 @@ async function main() {
 
   if (checkOnly) return;
 
-  const databaseUrl = process.env.DATABASE_URL?.trim();
+  // Ticket B3: Use direct DATABASE_URL_DIRECT for migrations (fallback to DATABASE_URL if unset)
+  const databaseUrl =
+    process.env.DATABASE_URL_DIRECT?.trim() || process.env.DATABASE_URL?.trim();
   if (!databaseUrl) {
-    console.error('DATABASE_URL is not set; skipping live database migration.');
+    console.error('DATABASE_URL_DIRECT / DATABASE_URL is not set; skipping live database migration.');
     process.exit(1);
   }
 

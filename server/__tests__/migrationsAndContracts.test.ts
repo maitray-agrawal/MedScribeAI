@@ -5,10 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { validateMigrationsOffline } from '../db/migrate';
 
 describe('Migrations, OpenAPI Contract, Model Registry & Render Deployment Config', () => {
-  it('validates all SQL migrations, required tables, and immutability triggers offline', () => {
+  it('validates all SQL migrations, 18 reconciled tables, and immutability triggers offline', () => {
     const report = validateMigrationsOffline();
     expect(report.valid).toBe(true);
-    expect(report.migrations.length).toBeGreaterThanOrEqual(2);
+    expect(report.migrations.length).toBeGreaterThanOrEqual(3);
     expect(report.missingTables).toEqual([]);
     expect(report.missingTriggers).toEqual([]);
   });

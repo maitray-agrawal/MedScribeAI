@@ -98,7 +98,7 @@ describe('Approvals Bound to Version+Hash, Immutability, Approved-Only FHIR Expo
     expect(comp.resource.status).toBe('final');
     expect(comp.resource.identifier.value).toBe(v1.contentSha256);
 
-    // 7. Post-approval edit MUST spawn v2 draft without mutating approved v1
+    // 7. PATCH on an APPROVED version MUST fail (409 STALE_VERSION), while /edit spawns v2 draft without mutating v1
     const editedSoap = buildSampleSoapNote({
       assessment: {
         primary_diagnosis: 'Confirmed uncomplicated malaria',
@@ -119,11 +119,18 @@ describe('Approvals Bound to Version+Hash, Immutability, Approved-Only FHIR Expo
         follow_up: '48 hours',
       },
     });
-    const v2Edit = await request(app)
-      .patch(`/api/v1/encounters/${encounter.body.id}/draft`)
+    const patchApproved = await request(app)
+      .patch(`/api/v1/encounters/${encounter.body.id}/versions/${v1.id}`)
       .set('Authorization', `Bearer ${docToken}`)
       .send({ soapNote: editedSoap });
-    expect(v2Edit.status).toBe(200);
+    expect(patchApproved.status).toBe(409);
+    expect(patchApproved.body.code).toBe('STALE_VERSION');
+
+    const v2Edit = await request(app)
+      .post(`/api/v1/encounters/${encounter.body.id}/versions/${v1.id}/edit`)
+      .set('Authorization', `Bearer ${docToken}`)
+      .send({ soapNote: editedSoap });
+    expect(v2Edit.status).toBe(201);
     expect(v2Edit.body.versionNumber).toBe(2);
     expect(v2Edit.body.status).toBe('draft');
     expect(v2Edit.body.parentVersionId).toBe(v1.id);

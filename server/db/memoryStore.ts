@@ -9,6 +9,7 @@ import {
   EncounterStatus,
   EvidenceSpanRecord,
   ModelRunRecord,
+  NoteApprovalRecord,
   PatientRecord,
   SafetyAlertRecord,
   SOAPNotePayload,
@@ -41,6 +42,7 @@ export class MemoryClinicalStore implements ClinicalStore {
   private billingSuggestions = new Map<string, BillingSuggestionRecord[]>();
   private modelRuns: ModelRunRecord[] = [];
   private auditLogs: AuditLogRecord[] = [];
+  private noteApprovals: NoteApprovalRecord[] = [];
 
   constructor(seedDefaultClinic = true) {
     if (seedDefaultClinic) {
@@ -204,6 +206,7 @@ export class MemoryClinicalStore implements ClinicalStore {
     const patient: PatientRecord = {
       id: randomUUID(),
       clinicId: input.clinicId,
+      userId: input.userId ?? null,
       mrn: input.mrn ?? null,
       fullName: input.fullName,
       dobOrAge: input.dobOrAge,
@@ -226,6 +229,7 @@ export class MemoryClinicalStore implements ClinicalStore {
     if (!existing) return null;
     const updated: PatientRecord = {
       ...existing,
+      userId: patch.userId !== undefined ? patch.userId : existing.userId,
       mrn: patch.mrn !== undefined ? patch.mrn : existing.mrn,
       fullName: patch.fullName ?? existing.fullName,
       dobOrAge: patch.dobOrAge ?? existing.dobOrAge,
@@ -440,6 +444,7 @@ export class MemoryClinicalStore implements ClinicalStore {
     patch: {
       soapPayload: SOAPNotePayload;
       contentSha256: string;
+      expectedContentSha256?: string;
       billingSuggestions?: Array<Omit<BillingSuggestionRecord, 'id' | 'soapVersionId' | 'createdAt'>>;
       acknowledgedAlertIds?: string[];
       acknowledgedBy?: string;
@@ -451,12 +456,21 @@ export class MemoryClinicalStore implements ClinicalStore {
     }
     if (existing.status === 'approved') {
       throw new ConflictError(
-        'Approved note version is immutable; create a new draft version instead',
-        'IMMUTABLE_VERSION'
+        'Approved note version is immutable; PATCH on an approved version is forbidden',
+        'STALE_VERSION'
       );
     }
-    if (existing.status !== 'draft') {
-      throw new ConflictError('Only draft note versions can be edited', 'VERSION_NOT_DRAFT');
+    if (existing.status !== 'draft' && existing.status !== 'in_review') {
+      throw new ConflictError('Only draft or in_review note versions can be edited', 'STALE_VERSION');
+    }
+    if (
+      patch.expectedContentSha256 &&
+      existing.contentSha256 !== patch.expectedContentSha256.toLowerCase()
+    ) {
+      throw new ConflictError(
+        'Concurrent edit conflict: expectedContentHash does not match current version',
+        'STALE_VERSION'
+      );
     }
 
     const updated: SOAPNoteVersionRecord = {
@@ -497,6 +511,29 @@ export class MemoryClinicalStore implements ClinicalStore {
     return structuredClone(updated);
   }
 
+  async submitForReview(input: {
+    encounterId: string;
+    versionId: string;
+  }): Promise<SOAPNoteVersionRecord> {
+    const existing = this.versions.get(input.versionId);
+    if (!existing || existing.encounterId !== input.encounterId) {
+      throw new ConflictError('Note version not found for encounter', 'NOT_FOUND');
+    }
+    if (existing.status !== 'draft') {
+      throw new ConflictError(
+        `Cannot transition from '${existing.status}' to 'in_review'`,
+        'STALE_VERSION'
+      );
+    }
+    const updated: SOAPNoteVersionRecord = {
+      ...existing,
+      status: 'in_review',
+    };
+    this.versions.set(updated.id, updated);
+    await this.updateEncounterStatus(input.encounterId, 'in_review', updated.id);
+    return structuredClone(updated);
+  }
+
   async approveVersion(input: {
     encounterId: string;
     versionId: string;
@@ -509,18 +546,19 @@ export class MemoryClinicalStore implements ClinicalStore {
       throw new ConflictError('Note version not found for encounter', 'NOT_FOUND');
     }
     if (existing.status === 'approved') {
-      throw new ConflictError('Note version is already approved and immutable', 'ALREADY_APPROVED');
+      throw new ConflictError('Note version is already approved and immutable', 'STALE_VERSION');
     }
-    if (existing.status !== 'draft') {
-      throw new ConflictError('Only draft versions can be approved', 'VERSION_NOT_DRAFT');
+    if (existing.status !== 'draft' && existing.status !== 'in_review') {
+      throw new ConflictError('Only draft or in_review versions can be approved', 'STALE_VERSION');
     }
     if (existing.contentSha256 !== input.expectedContentSha256.toLowerCase()) {
       throw new ConflictError(
         'Content hash mismatch: draft was modified or hash does not match active version',
-        'CONTENT_HASH_MISMATCH'
+        'STALE_VERSION'
       );
     }
 
+    const encounter = this.encounters.get(input.encounterId);
     const now = new Date().toISOString();
     const approved: SOAPNoteVersionRecord = {
       ...existing,
@@ -530,8 +568,75 @@ export class MemoryClinicalStore implements ClinicalStore {
       attestationNote: input.attestationNote ?? null,
     };
     this.versions.set(approved.id, approved);
+    this.noteApprovals.push({
+      id: randomUUID(),
+      clinicId: encounter?.clinicId || '',
+      encounterId: input.encounterId,
+      noteVersionId: approved.id,
+      actorUserId: input.approvedBy,
+      decision: 'approved',
+      contentHash: approved.contentSha256,
+      attestationNote: input.attestationNote ?? null,
+      decidedAt: now,
+    });
     await this.updateEncounterStatus(input.encounterId, 'approved', approved.id);
     return structuredClone(approved);
+  }
+
+  async rejectVersion(input: {
+    encounterId: string;
+    versionId: string;
+    expectedContentSha256: string;
+    rejectedBy: string;
+    reason: string;
+  }): Promise<SOAPNoteVersionRecord> {
+    const existing = this.versions.get(input.versionId);
+    if (!existing || existing.encounterId !== input.encounterId) {
+      throw new ConflictError('Note version not found for encounter', 'NOT_FOUND');
+    }
+    if (existing.status !== 'draft' && existing.status !== 'in_review') {
+      throw new ConflictError(
+        `Cannot reject version in status '${existing.status}'`,
+        'STALE_VERSION'
+      );
+    }
+    if (existing.contentSha256 !== input.expectedContentSha256.toLowerCase()) {
+      throw new ConflictError(
+        'Content hash mismatch: version was modified before rejection',
+        'STALE_VERSION'
+      );
+    }
+    const encounter = this.encounters.get(input.encounterId);
+    const now = new Date().toISOString();
+    const rejected: SOAPNoteVersionRecord = {
+      ...existing,
+      status: 'rejected',
+      rejectedBy: input.rejectedBy,
+      rejectedAt: now,
+      rejectionReason: input.reason,
+    };
+    this.versions.set(rejected.id, rejected);
+    this.noteApprovals.push({
+      id: randomUUID(),
+      clinicId: encounter?.clinicId || '',
+      encounterId: input.encounterId,
+      noteVersionId: rejected.id,
+      actorUserId: input.rejectedBy,
+      decision: 'rejected',
+      contentHash: rejected.contentSha256,
+      attestationNote: input.reason,
+      decidedAt: now,
+    });
+    await this.updateEncounterStatus(input.encounterId, 'rejected', rejected.id);
+    return structuredClone(rejected);
+  }
+
+  async listNoteApprovals(encounterId: string): Promise<NoteApprovalRecord[]> {
+    return structuredClone(
+      this.noteApprovals
+        .filter((a) => a.encounterId === encounterId)
+        .sort((a, b) => b.decidedAt.localeCompare(a.decidedAt))
+    );
   }
 
   async listNoteVersions(encounterId: string): Promise<SOAPNoteVersionRecord[]> {

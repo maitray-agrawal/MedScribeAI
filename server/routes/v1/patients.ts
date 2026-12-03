@@ -13,12 +13,12 @@ export function createPatientsRouter(
   router.get(
     '/api/v1/clinics/:clinicId/patients',
     authMw.requireAuth,
-    authMw.requireRole('super_admin', 'clinic_admin', 'doctor', 'receptionist'),
+    authMw.requireRole('super_admin', 'clinic_admin', 'doctor', 'receptionist', 'patient'),
     async (req: AuthenticatedRequest, res, next) => {
       try {
         authMw.assertClinicAccess(req, req.params.clinicId);
         const q = typeof req.query.q === 'string' ? req.query.q : undefined;
-        const patients = await patientsService.list(req.params.clinicId, q);
+        const patients = await patientsService.list(req.params.clinicId, req.auth!, q);
         res.json({ patients });
       } catch (err) {
         next(err);
@@ -50,7 +50,7 @@ export function createPatientsRouter(
   router.get(
     '/api/v1/patients/:patientId',
     authMw.requireAuth,
-    authMw.requireRole('super_admin', 'clinic_admin', 'doctor', 'receptionist'),
+    authMw.requireRole('super_admin', 'clinic_admin', 'doctor', 'receptionist', 'patient'),
     async (req: AuthenticatedRequest, res, next) => {
       try {
         const patient = await patientsService.getById(req.params.patientId, req.auth!, req.ip);

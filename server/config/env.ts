@@ -7,6 +7,7 @@ export interface ServerConfig {
   nodeEnv: string;
   appVersion: string;
   databaseUrl: string | undefined;
+  databaseUrlDirect: string | undefined;
   authSecret: string;
   geminiApiKey: string;
   geminiModel: string;
@@ -53,6 +54,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     nodeEnv,
     appVersion: env.APP_VERSION?.trim() || '1.0.0',
     databaseUrl: env.DATABASE_URL?.trim() || undefined,
+    databaseUrlDirect: env.DATABASE_URL_DIRECT?.trim() || undefined,
     authSecret,
     geminiApiKey: env.GEMINI_API_KEY?.trim() || '',
     geminiModel: env.GEMINI_MODEL?.trim() || 'gemini-3.6-flash',

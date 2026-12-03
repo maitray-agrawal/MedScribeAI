@@ -205,6 +205,7 @@ export interface ClinicRecord {
 export interface PatientRecord {
   id: string;
   clinicId: string;
+  userId?: string | null;
   mrn: string | null;
   fullName: string;
   dobOrAge: string;
@@ -216,7 +217,7 @@ export interface PatientRecord {
   updatedAt: string;
 }
 
-export type EncounterStatus = 'intake' | 'draft' | 'in_review' | 'approved';
+export type EncounterStatus = 'intake' | 'draft' | 'in_review' | 'approved' | 'rejected';
 
 export interface EncounterRecord {
   id: string;
@@ -254,10 +255,11 @@ export interface TranscriptRecord {
   createdAt: string;
 }
 
-export type NoteVersionStatus = 'draft' | 'approved' | 'superseded';
+export type NoteVersionStatus = 'draft' | 'in_review' | 'approved' | 'rejected' | 'superseded';
 
 export interface SOAPNoteVersionRecord {
   id: string;
+  clinicId?: string;
   encounterId: string;
   transcriptId: string | null;
   versionNumber: number;
@@ -268,9 +270,24 @@ export interface SOAPNoteVersionRecord {
   createdBy: string | null;
   approvedBy: string | null;
   approvedAt: string | null;
+  rejectedBy?: string | null;
+  rejectedAt?: string | null;
+  rejectionReason?: string | null;
   attestationNote: string | null;
   parentVersionId: string | null;
   createdAt: string;
+}
+
+export interface NoteApprovalRecord {
+  id: string;
+  clinicId: string;
+  encounterId: string;
+  noteVersionId: string;
+  actorUserId: string;
+  decision: 'approved' | 'rejected';
+  contentHash: string;
+  attestationNote: string | null;
+  decidedAt: string;
 }
 
 export interface SafetyAlertRecord {

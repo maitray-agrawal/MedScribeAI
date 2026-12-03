@@ -54,10 +54,16 @@ export class EncountersService {
   async getAuthorizedEncounter(encounterId: string, actor: SessionClaims): Promise<EncounterRecord> {
     const encounter = await this.store.getEncounter(encounterId);
     if (!encounter) {
-      throw new HttpError(404, 'Encounter not found', 'NOT_FOUND');
+      throw new HttpError(404, 'Encounter not found', 'VALIDATION_ERROR');
     }
     if (actor.role !== 'super_admin' && encounter.clinicId !== actor.clinicId) {
-      throw new HttpError(403, 'Cross-clinic encounter access is forbidden', 'TENANT_FORBIDDEN');
+      throw new HttpError(403, 'Cross-clinic encounter access is forbidden', 'FORBIDDEN');
+    }
+    if (actor.role === 'patient') {
+      const patient = await this.store.getPatient(encounter.patientId);
+      if (!patient || patient.userId !== actor.sub) {
+        throw new HttpError(403, 'Patient cannot access another patient encounter', 'FORBIDDEN');
+      }
     }
     return encounter;
   }

@@ -9,6 +9,7 @@ import {
   EncounterStatus,
   EvidenceSpanRecord,
   ModelRunRecord,
+  NoteApprovalRecord,
   PatientRecord,
   SafetyAlertRecord,
   SOAPNotePayload,
@@ -231,6 +232,7 @@ export class PgClinicalStore implements ClinicalStore {
     return {
       id: String(r.id),
       clinicId: String(r.clinic_id),
+      userId: r.user_id ? String(r.user_id) : null,
       mrn: r.mrn ? String(r.mrn) : null,
       fullName: String(r.full_name),
       dobOrAge: String(r.dob_or_age),
@@ -266,11 +268,12 @@ export class PgClinicalStore implements ClinicalStore {
 
   async createPatient(input: CreatePatientInput): Promise<PatientRecord> {
     const res = await this.pool.query(
-      `INSERT INTO patients (clinic_id, mrn, full_name, dob_or_age, sex, medical_history, current_medications, known_allergies)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO patients (clinic_id, user_id, mrn, full_name, dob_or_age, sex, medical_history, current_medications, known_allergies)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING *`,
       [
         input.clinicId,
+        input.userId ?? null,
         input.mrn ?? null,
         input.fullName,
         input.dobOrAge,
@@ -648,6 +651,7 @@ export class PgClinicalStore implements ClinicalStore {
     patch: {
       soapPayload: SOAPNotePayload;
       contentSha256: string;
+      expectedContentSha256?: string;
       billingSuggestions?: Array<Omit<BillingSuggestionRecord, 'id' | 'soapVersionId' | 'createdAt'>>;
       acknowledgedAlertIds?: string[];
       acknowledgedBy?: string;
@@ -657,12 +661,21 @@ export class PgClinicalStore implements ClinicalStore {
     if (!existing) throw new ConflictError('Note version not found', 'NOT_FOUND');
     if (existing.status === 'approved') {
       throw new ConflictError(
-        'Approved note version is immutable; create a new draft version instead',
-        'IMMUTABLE_VERSION'
+        'Approved note version is immutable; PATCH on an approved version is forbidden',
+        'STALE_VERSION'
       );
     }
-    if (existing.status !== 'draft') {
-      throw new ConflictError('Only draft note versions can be edited', 'VERSION_NOT_DRAFT');
+    if (existing.status !== 'draft' && existing.status !== 'in_review') {
+      throw new ConflictError('Only draft or in_review note versions can be edited', 'STALE_VERSION');
+    }
+    if (
+      patch.expectedContentSha256 &&
+      existing.contentSha256 !== patch.expectedContentSha256.toLowerCase()
+    ) {
+      throw new ConflictError(
+        'Concurrent edit conflict: expectedContentHash does not match current version',
+        'STALE_VERSION'
+      );
     }
 
     const client = await this.pool.connect();
@@ -672,8 +685,10 @@ export class PgClinicalStore implements ClinicalStore {
         `UPDATE soap_note_versions
          SET soap_payload = $2::jsonb,
              documentation_confidence = $3::jsonb,
-             content_sha256 = $4
-         WHERE id = $1 AND status = 'draft'
+             content_sha256 = $4,
+             updated_at = NOW()
+         WHERE id = $1 AND status IN ('draft', 'in_review')
+           AND ($5::text IS NULL OR content_sha256 = $5)
          RETURNING *`,
         [
           versionId,
@@ -682,8 +697,12 @@ export class PgClinicalStore implements ClinicalStore {
             ? JSON.stringify(patch.soapPayload.documentation_confidence)
             : null,
           patch.contentSha256,
+          patch.expectedContentSha256 ? patch.expectedContentSha256.toLowerCase() : null,
         ]
       );
+      if (!res.rows[0]) {
+        throw new ConflictError('Concurrent edit conflict detected', 'STALE_VERSION');
+      }
 
       if (patch.billingSuggestions) {
         await client.query('DELETE FROM billing_suggestions WHERE soap_version_id = $1', [versionId]);
@@ -723,6 +742,37 @@ export class PgClinicalStore implements ClinicalStore {
     }
   }
 
+  async submitForReview(input: {
+    encounterId: string;
+    versionId: string;
+  }): Promise<SOAPNoteVersionRecord> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const res = await client.query(
+        `UPDATE soap_note_versions
+         SET status = 'in_review', updated_at = NOW()
+         WHERE id = $1 AND encounter_id = $2 AND status = 'draft'
+         RETURNING *`,
+        [input.versionId, input.encounterId]
+      );
+      if (!res.rows[0]) {
+        throw new ConflictError('Version must be in draft status to submit for review', 'STALE_VERSION');
+      }
+      await client.query(
+        `UPDATE encounters SET status = 'in_review', current_version_id = $2, updated_at = NOW() WHERE id = $1`,
+        [input.encounterId, input.versionId]
+      );
+      await client.query('COMMIT');
+      return mapVersion(res.rows[0]);
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
   async approveVersion(input: {
     encounterId: string;
     versionId: string;
@@ -735,15 +785,15 @@ export class PgClinicalStore implements ClinicalStore {
       throw new ConflictError('Note version not found for encounter', 'NOT_FOUND');
     }
     if (existing.status === 'approved') {
-      throw new ConflictError('Note version is already approved and immutable', 'ALREADY_APPROVED');
+      throw new ConflictError('Note version is already approved and immutable', 'STALE_VERSION');
     }
-    if (existing.status !== 'draft') {
-      throw new ConflictError('Only draft versions can be approved', 'VERSION_NOT_DRAFT');
+    if (existing.status !== 'draft' && existing.status !== 'in_review') {
+      throw new ConflictError('Only draft or in_review versions can be approved', 'STALE_VERSION');
     }
     if (existing.contentSha256 !== input.expectedContentSha256.toLowerCase()) {
       throw new ConflictError(
         'Content hash mismatch: draft was modified or hash does not match active version',
-        'CONTENT_HASH_MISMATCH'
+        'STALE_VERSION'
       );
     }
 
@@ -755,8 +805,9 @@ export class PgClinicalStore implements ClinicalStore {
          SET status = 'approved',
              approved_by = $2,
              approved_at = NOW(),
-             attestation_note = $3
-         WHERE id = $1 AND encounter_id = $4 AND status = 'draft' AND content_sha256 = $5
+             attestation_note = $3,
+             updated_at = NOW()
+         WHERE id = $1 AND encounter_id = $4 AND status IN ('draft', 'in_review') AND content_sha256 = $5
          RETURNING *`,
         [
           input.versionId,
@@ -767,7 +818,25 @@ export class PgClinicalStore implements ClinicalStore {
         ]
       );
       if (!res.rows[0]) {
-        throw new ConflictError('Approval failed due to concurrent version change', 'CONFLICT');
+        throw new ConflictError('Approval failed due to concurrent version change', 'STALE_VERSION');
+      }
+      const encRes = await client.query('SELECT clinic_id FROM encounters WHERE id = $1', [
+        input.encounterId,
+      ]);
+      const clinicId = encRes.rows[0]?.clinic_id;
+      if (clinicId) {
+        await client.query(
+          `INSERT INTO note_approvals (clinic_id, encounter_id, note_version_id, actor_user_id, decision, content_hash, attestation_note)
+           VALUES ($1,$2,$3,$4,'approved',$5,$6)`,
+          [
+            clinicId,
+            input.encounterId,
+            input.versionId,
+            input.approvedBy,
+            input.expectedContentSha256.toLowerCase(),
+            input.attestationNote ?? null,
+          ]
+        );
       }
       await client.query(
         `UPDATE encounters SET status = 'approved', current_version_id = $2, updated_at = NOW() WHERE id = $1`,
@@ -781,6 +850,97 @@ export class PgClinicalStore implements ClinicalStore {
     } finally {
       client.release();
     }
+  }
+
+  async rejectVersion(input: {
+    encounterId: string;
+    versionId: string;
+    expectedContentSha256: string;
+    rejectedBy: string;
+    reason: string;
+  }): Promise<SOAPNoteVersionRecord> {
+    const existing = await this.getNoteVersion(input.versionId);
+    if (!existing || existing.encounterId !== input.encounterId) {
+      throw new ConflictError('Note version not found for encounter', 'NOT_FOUND');
+    }
+    if (existing.status !== 'draft' && existing.status !== 'in_review') {
+      throw new ConflictError(`Cannot reject version in status '${existing.status}'`, 'STALE_VERSION');
+    }
+    if (existing.contentSha256 !== input.expectedContentSha256.toLowerCase()) {
+      throw new ConflictError('Content hash mismatch before rejection', 'STALE_VERSION');
+    }
+
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const res = await client.query(
+        `UPDATE soap_note_versions
+         SET status = 'rejected',
+             rejected_by = $2,
+             rejected_at = NOW(),
+             rejection_reason = $3,
+             updated_at = NOW()
+         WHERE id = $1 AND encounter_id = $4 AND status IN ('draft', 'in_review') AND content_sha256 = $5
+         RETURNING *`,
+        [
+          input.versionId,
+          input.rejectedBy,
+          input.reason,
+          input.encounterId,
+          input.expectedContentSha256.toLowerCase(),
+        ]
+      );
+      if (!res.rows[0]) {
+        throw new ConflictError('Rejection failed due to concurrent version change', 'STALE_VERSION');
+      }
+      const encRes = await client.query('SELECT clinic_id FROM encounters WHERE id = $1', [
+        input.encounterId,
+      ]);
+      const clinicId = encRes.rows[0]?.clinic_id;
+      if (clinicId) {
+        await client.query(
+          `INSERT INTO note_approvals (clinic_id, encounter_id, note_version_id, actor_user_id, decision, content_hash, attestation_note)
+           VALUES ($1,$2,$3,$4,'rejected',$5,$6)`,
+          [
+            clinicId,
+            input.encounterId,
+            input.versionId,
+            input.rejectedBy,
+            input.expectedContentSha256.toLowerCase(),
+            input.reason,
+          ]
+        );
+      }
+      await client.query(
+        `UPDATE encounters SET status = 'rejected', current_version_id = $2, updated_at = NOW() WHERE id = $1`,
+        [input.encounterId, input.versionId]
+      );
+      await client.query('COMMIT');
+      return mapVersion(res.rows[0]);
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async listNoteApprovals(encounterId: string): Promise<NoteApprovalRecord[]> {
+    const res = await this.pool.query(
+      'SELECT * FROM note_approvals WHERE encounter_id = $1 ORDER BY decided_at DESC',
+      [encounterId]
+    );
+    return res.rows.map((r) => ({
+      id: String(r.id),
+      clinicId: String(r.clinic_id),
+      encounterId: String(r.encounter_id),
+      noteVersionId: String(r.note_version_id),
+      actorUserId: String(r.actor_user_id),
+      decision: r.decision as 'approved' | 'rejected',
+      contentHash: String(r.content_hash),
+      attestationNote: r.attestation_note ? String(r.attestation_note) : null,
+      decidedAt: toIso(r.decided_at),
+    }));
   }
 
   async listNoteVersions(encounterId: string): Promise<SOAPNoteVersionRecord[]> {

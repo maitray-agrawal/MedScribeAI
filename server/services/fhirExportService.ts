@@ -17,9 +17,15 @@ export class FhirExportService {
     clientIp?: string
   ) {
     const encounter = await this.store.getEncounter(encounterId);
-    if (!encounter) throw new HttpError(404, 'Encounter not found', 'NOT_FOUND');
+    if (!encounter) throw new HttpError(404, 'Encounter not found', 'VALIDATION_ERROR');
     if (actor.role !== 'super_admin' && encounter.clinicId !== actor.clinicId) {
-      throw new HttpError(403, 'Cross-clinic export forbidden', 'TENANT_FORBIDDEN');
+      throw new HttpError(403, 'Cross-clinic export forbidden', 'FORBIDDEN');
+    }
+    if (actor.role === 'patient') {
+      const p = await this.store.getPatient(encounter.patientId);
+      if (!p || p.userId !== actor.sub) {
+        throw new HttpError(403, 'Patient cannot export another patient record', 'FORBIDDEN');
+      }
     }
 
     const version = await this.store.getNoteVersion(versionId);

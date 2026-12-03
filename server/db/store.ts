@@ -8,6 +8,7 @@ import {
   EncounterStatus,
   EvidenceSpanRecord,
   ModelRunRecord,
+  NoteApprovalRecord,
   PatientRecord,
   SafetyAlertRecord,
   SOAPNotePayload,
@@ -17,6 +18,7 @@ import {
 
 export interface CreatePatientInput {
   clinicId: string;
+  userId?: string | null;
   mrn?: string | null;
   fullName: string;
   dobOrAge: string;
@@ -132,11 +134,16 @@ export interface ClinicalStore {
     patch: {
       soapPayload: SOAPNotePayload;
       contentSha256: string;
+      expectedContentSha256?: string;
       billingSuggestions?: Array<Omit<BillingSuggestionRecord, 'id' | 'soapVersionId' | 'createdAt'>>;
       acknowledgedAlertIds?: string[];
       acknowledgedBy?: string;
     }
   ): Promise<SOAPNoteVersionRecord>;
+  submitForReview(input: {
+    encounterId: string;
+    versionId: string;
+  }): Promise<SOAPNoteVersionRecord>;
   approveVersion(input: {
     encounterId: string;
     versionId: string;
@@ -144,6 +151,14 @@ export interface ClinicalStore {
     approvedBy: string;
     attestationNote?: string | null;
   }): Promise<SOAPNoteVersionRecord>;
+  rejectVersion(input: {
+    encounterId: string;
+    versionId: string;
+    expectedContentSha256: string;
+    rejectedBy: string;
+    reason: string;
+  }): Promise<SOAPNoteVersionRecord>;
+  listNoteApprovals(encounterId: string): Promise<NoteApprovalRecord[]>;
   listNoteVersions(encounterId: string): Promise<SOAPNoteVersionRecord[]>;
   getNoteVersion(versionId: string): Promise<SOAPNoteVersionRecord | null>;
   getEvidenceSpans(versionId: string): Promise<EvidenceSpanRecord[]>;

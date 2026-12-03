@@ -4,6 +4,7 @@ import { HttpError } from '../middleware/security';
 import { SessionClaims } from '../types/auth';
 import {
   BillingSuggestionRecord,
+  NoteApprovalRecord,
   SOAPNotePayload,
   SOAPNoteVersionRecord,
 } from '../types/clinical';
@@ -16,19 +17,41 @@ export class ApprovalsService {
     private readonly audit: AuditService
   ) {}
 
-  async listVersions(encounterId: string, actor: SessionClaims): Promise<SOAPNoteVersionRecord[]> {
+  private async getAuthorizedEncounter(encounterId: string, actor: SessionClaims) {
     const encounter = await this.store.getEncounter(encounterId);
-    if (!encounter) throw new HttpError(404, 'Encounter not found', 'NOT_FOUND');
+    if (!encounter) throw new HttpError(404, 'Encounter not found', 'VALIDATION_ERROR');
     if (actor.role !== 'super_admin' && encounter.clinicId !== actor.clinicId) {
-      throw new HttpError(403, 'Cross-clinic access forbidden', 'TENANT_FORBIDDEN');
+      throw new HttpError(403, 'Cross-clinic access forbidden', 'FORBIDDEN');
     }
+    if (actor.role === 'patient') {
+      const patient = await this.store.getPatient(encounter.patientId);
+      if (!patient || patient.userId !== actor.sub) {
+        throw new HttpError(403, 'Patient cannot access another patient record', 'FORBIDDEN');
+      }
+    }
+    return encounter;
+  }
+
+  async listVersions(encounterId: string, actor: SessionClaims): Promise<SOAPNoteVersionRecord[]> {
+    await this.getAuthorizedEncounter(encounterId, actor);
     return this.store.listNoteVersions(encounterId);
   }
 
-  async editDraft(
+  async listApprovals(encounterId: string, actor: SessionClaims): Promise<NoteApprovalRecord[]> {
+    await this.getAuthorizedEncounter(encounterId, actor);
+    return this.store.listNoteApprovals(encounterId);
+  }
+
+  /**
+   * PATCH an existing unapproved (draft or in_review) version.
+   * Strictly FAILS with 409 STALE_VERSION if the target/latest version is APPROVED or REJECTED.
+   */
+  async patchDraftVersion(
     encounterId: string,
+    targetVersionId: string | null,
     input: {
       soapNote: SOAPNotePayload;
+      expectedContentHash?: string;
       billingSuggestions?: Array<{
         codeSystem: 'ICD-10' | 'CPT';
         code: string;
@@ -42,16 +65,28 @@ export class ApprovalsService {
     actor: SessionClaims,
     clientIp?: string
   ): Promise<SOAPNoteVersionRecord> {
-    const encounter = await this.store.getEncounter(encounterId);
-    if (!encounter) throw new HttpError(404, 'Encounter not found', 'NOT_FOUND');
-    if (actor.role !== 'super_admin' && encounter.clinicId !== actor.clinicId) {
-      throw new HttpError(403, 'Cross-clinic access forbidden', 'TENANT_FORBIDDEN');
-    }
-
+    const encounter = await this.getAuthorizedEncounter(encounterId, actor);
     const versions = await this.store.listNoteVersions(encounterId);
-    const latest = versions[0];
-    if (!latest) {
-      throw new HttpError(409, 'No note version exists yet; generate a draft first', 'NO_DRAFT');
+    const target = targetVersionId
+      ? versions.find((v) => v.id === targetVersionId)
+      : versions[0];
+
+    if (!target) {
+      throw new HttpError(404, 'Note version not found for encounter', 'STALE_VERSION');
+    }
+    if (target.status === 'approved') {
+      throw new HttpError(
+        409,
+        'Cannot PATCH an APPROVED note version; create a new DRAFT revision instead.',
+        'STALE_VERSION'
+      );
+    }
+    if (target.status !== 'draft' && target.status !== 'in_review') {
+      throw new HttpError(
+        409,
+        `Cannot PATCH note version in status '${target.status}'.`,
+        'STALE_VERSION'
+      );
     }
 
     const contentSha256 = computeSoapContentHash(input.soapNote);
@@ -67,102 +102,170 @@ export class ApprovalsService {
       verifyBeforeBilling: true,
     }));
 
-    // If latest version is already approved, post-approval edits MUST spawn a new draft version
-    if (latest.status === 'approved') {
-      const existingSpans = await this.store.getEvidenceSpans(latest.id);
-      const existingAlerts = await this.store.getSafetyAlerts(latest.id);
-      const existingBilling =
-        billingMapped ||
-        (await this.store.getBillingSuggestions(latest.id)).map((b) => ({
-          codeSystem: b.codeSystem,
-          code: b.code,
-          description: b.description,
-          confidence: b.confidence,
-          rationale: b.rationale,
-          isConfirmedByDoctor: b.isConfirmedByDoctor,
-          verifyBeforeBilling: true as const,
-        }));
-
-      const spawned = await this.store.createDraftVersion({
-        encounterId,
-        transcriptId: latest.transcriptId,
+    try {
+      const updated = await this.store.updateDraftVersion(target.id, {
         soapPayload: input.soapNote,
         contentSha256,
-        createdBy: actor.sub,
-        parentVersionId: latest.id,
-        evidenceSpans: existingSpans.map((s) => ({
-          transcriptId: s.transcriptId,
-          section: s.section,
-          claimPath: s.claimPath,
-          claimText: s.claimText,
-          sourceQuote: s.sourceQuote,
-          startOffset: s.startOffset,
-          endOffset: s.endOffset,
-          epistemicStatus: s.epistemicStatus,
-          temporality: s.temporality,
-          provenance: 'clinician_entered',
-          verificationStatus: s.verificationStatus,
-        })),
-        safetyAlerts: existingAlerts.map((a) => ({
-          alertType: a.alertType,
-          severity: a.severity,
-          message: a.message,
-          source: a.source,
-          acknowledgedBy: a.acknowledgedBy,
-          acknowledgedAt: a.acknowledgedAt,
-        })),
-        billingSuggestions: existingBilling,
+        expectedContentSha256: input.expectedContentHash,
+        billingSuggestions: billingMapped,
+        acknowledgedAlertIds: input.acknowledgedAlertIds,
+        acknowledgedBy: actor.sub,
       });
 
       await this.audit.log({
         clinicId: encounter.clinicId,
         actorUserId: actor.sub,
         actorRole: actor.role,
-        action: 'note.post_approval_draft_spawned',
+        action: 'note.draft_patched',
         resourceType: 'soap_note_version',
-        resourceId: spawned.version.id,
+        resourceId: updated.id,
         metadata: {
           encounterId,
-          parentVersionId: latest.id,
-          versionNumber: spawned.version.versionNumber,
-          contentSha256,
+          versionNumber: updated.versionNumber,
+          contentSha256: updated.contentSha256,
         },
         clientIp,
       });
 
-      return spawned.version;
+      return updated;
+    } catch (err) {
+      if (err instanceof ConflictError) {
+        throw new HttpError(409, err.message, 'STALE_VERSION');
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * Editing an existing (including APPROVED or REJECTED) version creates a new DRAFT version
+   * without mutating the source version.
+   */
+  async createNewDraftFromVersion(
+    encounterId: string,
+    sourceVersionId: string,
+    input: {
+      soapNote: SOAPNotePayload;
+      billingSuggestions?: Array<{
+        codeSystem: 'ICD-10' | 'CPT';
+        code: string;
+        description: string;
+        confidence?: string;
+        rationale?: string;
+        isConfirmedByDoctor: boolean;
+      }>;
+    },
+    actor: SessionClaims,
+    clientIp?: string
+  ): Promise<SOAPNoteVersionRecord> {
+    const encounter = await this.getAuthorizedEncounter(encounterId, actor);
+    const source = await this.store.getNoteVersion(sourceVersionId);
+    if (!source || source.encounterId !== encounterId) {
+      throw new HttpError(404, 'Source note version not found', 'STALE_VERSION');
     }
 
-    if (latest.status !== 'draft') {
-      throw new HttpError(409, 'Latest version is not an editable draft', 'VERSION_NOT_DRAFT');
-    }
+    const contentSha256 = computeSoapContentHash(input.soapNote);
+    const [existingSpans, existingAlerts, existingBilling] = await Promise.all([
+      this.store.getEvidenceSpans(source.id),
+      this.store.getSafetyAlerts(source.id),
+      this.store.getBillingSuggestions(source.id),
+    ]);
 
-    const updated = await this.store.updateDraftVersion(latest.id, {
+    const billingMapped =
+      input.billingSuggestions?.map((b) => ({
+        codeSystem: b.codeSystem,
+        code: b.code,
+        description: b.description,
+        confidence: b.confidence ?? null,
+        rationale: b.rationale ?? null,
+        isConfirmedByDoctor: Boolean(b.isConfirmedByDoctor),
+        verifyBeforeBilling: true as const,
+      })) ||
+      existingBilling.map((b) => ({
+        codeSystem: b.codeSystem,
+        code: b.code,
+        description: b.description,
+        confidence: b.confidence,
+        rationale: b.rationale,
+        isConfirmedByDoctor: b.isConfirmedByDoctor,
+        verifyBeforeBilling: true as const,
+      }));
+
+    const spawned = await this.store.createDraftVersion({
+      encounterId,
+      transcriptId: source.transcriptId,
       soapPayload: input.soapNote,
       contentSha256,
+      createdBy: actor.sub,
+      parentVersionId: source.id,
+      evidenceSpans: existingSpans.map((s) => ({
+        transcriptId: s.transcriptId,
+        section: s.section,
+        claimPath: s.claimPath,
+        claimText: s.claimText,
+        sourceQuote: s.sourceQuote,
+        startOffset: s.startOffset,
+        endOffset: s.endOffset,
+        epistemicStatus: s.epistemicStatus,
+        temporality: s.temporality,
+        provenance: 'clinician_entered',
+        verificationStatus: s.verificationStatus,
+      })),
+      safetyAlerts: existingAlerts.map((a) => ({
+        alertType: a.alertType,
+        severity: a.severity,
+        message: a.message,
+        source: a.source,
+        acknowledgedBy: a.acknowledgedBy,
+        acknowledgedAt: a.acknowledgedAt,
+      })),
       billingSuggestions: billingMapped,
-      acknowledgedAlertIds: input.acknowledgedAlertIds,
-      acknowledgedBy: actor.sub,
     });
-
-    await this.store.updateEncounterStatus(encounterId, 'in_review', updated.id);
 
     await this.audit.log({
       clinicId: encounter.clinicId,
       actorUserId: actor.sub,
       actorRole: actor.role,
-      action: 'note.draft_edited',
+      action: 'note.revision_draft_created',
       resourceType: 'soap_note_version',
-      resourceId: updated.id,
+      resourceId: spawned.version.id,
       metadata: {
         encounterId,
-        versionNumber: updated.versionNumber,
-        contentSha256: updated.contentSha256,
+        parentVersionId: source.id,
+        versionNumber: spawned.version.versionNumber,
+        contentSha256,
       },
       clientIp,
     });
 
-    return updated;
+    return spawned.version;
+  }
+
+  async submitForReview(
+    encounterId: string,
+    versionId: string,
+    actor: SessionClaims,
+    clientIp?: string
+  ): Promise<SOAPNoteVersionRecord> {
+    const encounter = await this.getAuthorizedEncounter(encounterId, actor);
+    try {
+      const updated = await this.store.submitForReview({ encounterId, versionId });
+      await this.audit.log({
+        clinicId: encounter.clinicId,
+        actorUserId: actor.sub,
+        actorRole: actor.role,
+        action: 'note.submitted_for_review',
+        resourceType: 'soap_note_version',
+        resourceId: updated.id,
+        metadata: { encounterId, versionNumber: updated.versionNumber },
+        clientIp,
+      });
+      return updated;
+    } catch (err) {
+      if (err instanceof ConflictError) {
+        throw new HttpError(409, err.message, 'STALE_VERSION');
+      }
+      throw err;
+    }
   }
 
   async approveVersion(
@@ -174,11 +277,7 @@ export class ApprovalsService {
     if (actor.role !== 'doctor') {
       throw new HttpError(403, 'Only a licensed Doctor can approve clinical notes', 'FORBIDDEN');
     }
-    const encounter = await this.store.getEncounter(encounterId);
-    if (!encounter) throw new HttpError(404, 'Encounter not found', 'VALIDATION_ERROR');
-    if (encounter.clinicId !== actor.clinicId) {
-      throw new HttpError(403, 'Cross-clinic approval is forbidden', 'FORBIDDEN');
-    }
+    const encounter = await this.getAuthorizedEncounter(encounterId, actor);
 
     try {
       const approved = await this.store.approveVersion({
@@ -205,6 +304,52 @@ export class ApprovalsService {
       });
 
       return approved;
+    } catch (err) {
+      if (err instanceof ConflictError) {
+        const status = err.code === 'NOT_FOUND' ? 404 : 409;
+        const stdCode = err.code === 'NOT_FOUND' ? 'VALIDATION_ERROR' : 'STALE_VERSION';
+        throw new HttpError(status, err.message, stdCode);
+      }
+      throw err;
+    }
+  }
+
+  async rejectVersion(
+    encounterId: string,
+    input: { noteVersionId: string; contentHash: string; reason: string },
+    actor: SessionClaims,
+    clientIp?: string
+  ): Promise<SOAPNoteVersionRecord> {
+    if (actor.role !== 'doctor') {
+      throw new HttpError(403, 'Only a licensed Doctor can reject clinical notes', 'FORBIDDEN');
+    }
+    const encounter = await this.getAuthorizedEncounter(encounterId, actor);
+
+    try {
+      const rejected = await this.store.rejectVersion({
+        encounterId,
+        versionId: input.noteVersionId,
+        expectedContentSha256: input.contentHash,
+        rejectedBy: actor.sub,
+        reason: input.reason,
+      });
+
+      await this.audit.log({
+        clinicId: encounter.clinicId,
+        actorUserId: actor.sub,
+        actorRole: actor.role,
+        action: 'note.rejected',
+        resourceType: 'soap_note_version',
+        resourceId: rejected.id,
+        metadata: {
+          encounterId,
+          versionNumber: rejected.versionNumber,
+          contentSha256: rejected.contentSha256,
+        },
+        clientIp,
+      });
+
+      return rejected;
     } catch (err) {
       if (err instanceof ConflictError) {
         const status = err.code === 'NOT_FOUND' ? 404 : 409;

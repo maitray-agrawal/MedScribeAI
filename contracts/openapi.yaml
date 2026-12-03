@@ -4,9 +4,10 @@ info:
   version: 1.0.0
   description: |
     Canonical OpenAPI contract for MedScribeAI (Express Application API).
+    Reconciles Section 3 of the team plan with docs/API_CONTRACTS.md.
     Preserves legacy compatibility routes (/api/health, /api/medscribe/generate)
     alongside authenticated, clinic-scoped /api/v1 clinical workflow endpoints.
-    Express is the sole writer of clinical records, immutable versions, approvals, and audit logs.
+    Express is the sole writer of clinical records, immutable NoteVersion rows, approvals, and audit logs.
 servers:
   - url: http://localhost:3000
     description: Local Express + Vite server
@@ -29,7 +30,7 @@ paths:
   /api/health:
     get:
       tags: [System, Legacy]
-      summary: Legacy liveness check (preserved shape)
+      summary: Legacy liveness check (preserved shape with version)
       security: []
       responses:
         "200":
@@ -38,10 +39,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [status, app]
+                required: [status, app, version]
                 properties:
                   status: { type: string, const: ok }
                   app: { type: string, const: MedScribe Lite }
+                  version: { type: string }
   /api/medscribe/generate:
     post:
       tags: [Legacy]
@@ -61,12 +63,22 @@ paths:
               schema:
                 $ref: "#/components/schemas/SOAPNote"
         "400":
-          description: Validation error
+          description: Validation error (VALIDATION_ERROR)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "500":
-          description: Sanitized generation error
+        "413":
+          description: Payload or audio limit exceeded (VALIDATION_ERROR)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "502":
+          description: Malformed or unavailable model output (MODEL_UNAVAILABLE)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "503":
+          description: Upstream AI provider unavailable (MODEL_UNAVAILABLE)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -82,10 +94,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [status, service, timestamp]
+                required: [status, service, version, timestamp]
                 properties:
                   status: { type: string, enum: [ok] }
                   service: { type: string }
+                  version: { type: string }
                   timestamp: { type: string, format: date-time }
   /api/v1/ready:
     get:
@@ -125,8 +138,13 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/LoginResponse" }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
         "401":
-          description: Invalid credentials
+          description: Invalid credentials (UNAUTHORIZED)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -144,6 +162,11 @@ paths:
                 required: [revoked]
                 properties:
                   revoked: { type: boolean }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /api/v1/auth/me:
     get:
       tags: [Auth]
@@ -154,6 +177,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/UserProfile" }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /api/v1/clinics/{clinicId}:
     get:
       tags: [Clinics]
@@ -166,6 +194,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Clinic" }
+        "403":
+          description: Cross-clinic access forbidden
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
     patch:
       tags: [Clinics]
       summary: Update clinic profile (Clinic Admin / Super Admin)
@@ -187,6 +220,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Clinic" }
+        "403":
+          description: Insufficient role or tenant permission
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /api/v1/clinics/{clinicId}/users:
     get:
       tags: [Clinics]
@@ -205,6 +243,11 @@ paths:
                   users:
                     type: array
                     items: { $ref: "#/components/schemas/UserProfile" }
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
     post:
       tags: [Clinics]
       summary: Provision a user in the clinic (Clinic Admin / Super Admin)
@@ -222,6 +265,16 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/UserProfile" }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /api/v1/clinics/{clinicId}/users/{userId}:
     patch:
       tags: [Clinics]
@@ -369,7 +422,7 @@ paths:
   /api/v1/encounters/{encounterId}:
     get:
       tags: [Encounters]
-      summary: Fetch encounter detail including transcripts, latest version, evidence spans, alerts, billing, and versions
+      summary: Fetch encounter detail including transcripts, latest NoteVersion, ClinicalFacts, alerts, billing, and versions
       parameters:
         - $ref: "#/components/parameters/EncounterId"
       responses:
@@ -393,7 +446,7 @@ paths:
               required: [mimeType, sizeBytes]
               properties:
                 mimeType: { type: string }
-                sizeBytes: { type: integer, minimum: 1, maximum: 26214400 }
+                sizeBytes: { type: integer, minimum: 1, maximum: 15728640 }
                 sha256: { type: string }
       responses:
         "201":
@@ -432,6 +485,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TranscriptRecord" }
+        "503":
+          description: ASR inference unavailable (MODEL_UNAVAILABLE)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /api/v1/encounters/{encounterId}/generate-draft:
     post:
       tags: [Pipeline]
@@ -449,14 +507,24 @@ paths:
                 provider: { type: string, enum: [gemini, qwen, auto] }
       responses:
         "201":
-          description: Draft version generated (never auto-approved)
+          description: Draft NoteVersion generated (never auto-approved)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DraftGenerationResult" }
+        "422":
+          description: Deterministic quote/span contradiction detected (QUOTE_MISMATCH)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "503":
+          description: Model provider unavailable (MODEL_UNAVAILABLE)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /api/v1/encounters/{encounterId}/draft:
     patch:
       tags: [Approvals]
-      summary: Doctor edits SOAP draft or billing suggestions; spawns new draft version if latest is approved
+      summary: Doctor edits SOAP draft or billing suggestions; spawns new draft NoteVersion if latest is approved
       parameters:
         - $ref: "#/components/parameters/EncounterId"
       requestBody:
@@ -476,14 +544,14 @@ paths:
                   items: { type: string, format: uuid }
       responses:
         "200":
-          description: Updated or newly spawned draft version
+          description: Updated or newly spawned draft NoteVersion
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/SOAPNoteVersion" }
+              schema: { $ref: "#/components/schemas/NoteVersion" }
   /api/v1/encounters/{encounterId}/approve:
     post:
       tags: [Approvals]
-      summary: Doctor explicitly approves and signs a specific draft note version (binds note_version_id + content_hash)
+      summary: Doctor explicitly approves and signs a specific draft NoteVersion (binds noteVersionId + contentHash)
       parameters:
         - $ref: "#/components/parameters/EncounterId"
       requestBody:
@@ -499,19 +567,24 @@ paths:
                 attestationNote: { type: string }
       responses:
         "200":
-          description: Immutable approved note version
+          description: Immutable approved NoteVersion
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/SOAPNoteVersion" }
+              schema: { $ref: "#/components/schemas/NoteVersion" }
+        "403":
+          description: Doctor role required (FORBIDDEN)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
         "409":
-          description: Content hash mismatch or version already approved
+          description: Stale version or content hash mismatch (STALE_VERSION)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
   /api/v1/encounters/{encounterId}/versions:
     get:
       tags: [Approvals]
-      summary: List all immutable and draft note versions for an encounter
+      summary: List all immutable and draft NoteVersion records for an encounter
       parameters:
         - $ref: "#/components/parameters/EncounterId"
       responses:
@@ -525,11 +598,11 @@ paths:
                 properties:
                   versions:
                     type: array
-                    items: { $ref: "#/components/schemas/SOAPNoteVersion" }
+                    items: { $ref: "#/components/schemas/NoteVersion" }
   /api/v1/encounters/{encounterId}/versions/{versionId}/fhir:
     get:
       tags: [Exports]
-      summary: Export HL7 FHIR R4 Bundle for an APPROVED note version ONLY
+      summary: Export HL7 FHIR R4 Bundle for an APPROVED NoteVersion ONLY
       parameters:
         - $ref: "#/components/parameters/EncounterId"
         - name: versionId
@@ -551,7 +624,7 @@ paths:
                   timestamp: { type: string, format: date-time }
                   entry: { type: array, items: { type: object } }
         "409":
-          description: Version is not approved (draft/superseded export forbidden)
+          description: Version is not approved (NOT_APPROVED) or stale hash (STALE_VERSION)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -601,12 +674,22 @@ components:
     UserRole:
       type: string
       enum: [super_admin, clinic_admin, doctor, receptionist, patient]
+    ErrorCode:
+      type: string
+      enum:
+        - NOT_APPROVED
+        - STALE_VERSION
+        - QUOTE_MISMATCH
+        - UNAUTHORIZED
+        - FORBIDDEN
+        - VALIDATION_ERROR
+        - MODEL_UNAVAILABLE
     ErrorResponse:
       type: object
-      required: [error]
+      required: [error, code]
       properties:
         error: { type: string }
-        code: { type: string }
+        code: { $ref: "#/components/schemas/ErrorCode" }
         requestId: { type: string }
     UserProfile:
       type: object
@@ -739,23 +822,36 @@ components:
         safety_alerts: { type: array, items: { type: object } }
         meta: { type: object }
         documentation_confidence: { type: object }
-    SOAPNoteVersion:
+    NoteVersion:
       type: object
       required: [id, encounterId, versionNumber, status, soapPayload, contentSha256, createdAt]
       properties:
         id: { type: string, format: uuid }
         encounterId: { type: string, format: uuid }
+        transcriptId: { type: [string, "null"], format: uuid }
         versionNumber: { type: integer }
         status: { type: string, enum: [draft, approved, superseded] }
         soapPayload: { $ref: "#/components/schemas/SOAPNote" }
+        documentationConfidence: { type: [object, "null"] }
         contentSha256: { type: string }
+        createdBy: { type: [string, "null"], format: uuid }
         approvedBy: { type: [string, "null"], format: uuid }
         approvedAt: { type: [string, "null"], format: date-time }
+        attestationNote: { type: [string, "null"] }
         parentVersionId: { type: [string, "null"], format: uuid }
         createdAt: { type: string, format: date-time }
-    EvidenceSpan:
+    ClinicalFact:
       type: object
-      required: [id, soapVersionId, section, claimPath, claimText, epistemicStatus, temporality, provenance, verificationStatus]
+      required:
+        - id
+        - soapVersionId
+        - section
+        - claimPath
+        - claimText
+        - epistemicStatus
+        - temporality
+        - provenance
+        - verificationStatus
       properties:
         id: { type: string, format: uuid }
         soapVersionId: { type: string, format: uuid }
@@ -763,13 +859,16 @@ components:
         section: { type: string, enum: [S, O, A, P] }
         claimPath: { type: string }
         claimText: { type: string }
+        normalizedValue: { type: [string, "null"] }
         sourceQuote: { type: [string, "null"] }
         startOffset: { type: [integer, "null"] }
         endOffset: { type: [integer, "null"] }
         epistemicStatus: { type: string, enum: [present, absent, uncertain] }
         temporality: { type: string, enum: [current, past, planned, unknown] }
+        speaker: { type: string, enum: [patient, clinician, unknown] }
         provenance: { type: string, enum: [ai_extracted, clinician_entered] }
         verificationStatus: { type: string, enum: [supported, unknown, contradicted] }
+        createdAt: { type: string, format: date-time }
     BillingSuggestionInput:
       type: object
       required: [codeSystem, code, description]
@@ -784,10 +883,10 @@ components:
       type: object
       required: [version, evidenceSpans, safetyAlerts, billingSuggestions, verificationSummary, verifyBeforeBilling]
       properties:
-        version: { $ref: "#/components/schemas/SOAPNoteVersion" }
+        version: { $ref: "#/components/schemas/NoteVersion" }
         evidenceSpans:
           type: array
-          items: { $ref: "#/components/schemas/EvidenceSpan" }
+          items: { $ref: "#/components/schemas/ClinicalFact" }
         safetyAlerts: { type: array, items: { type: object } }
         billingSuggestions: { type: array, items: { type: object } }
         verificationSummary:
@@ -806,8 +905,10 @@ components:
         encounter: { $ref: "#/components/schemas/Encounter" }
         patient: { $ref: "#/components/schemas/Patient" }
         transcripts: { type: array, items: { $ref: "#/components/schemas/TranscriptRecord" } }
-        versions: { type: array, items: { $ref: "#/components/schemas/SOAPNoteVersion" } }
-        evidenceSpans: { type: array, items: { $ref: "#/components/schemas/EvidenceSpan" } }
+        versions: { type: array, items: { $ref: "#/components/schemas/NoteVersion" } }
+        evidenceSpans:
+          type: array
+          items: { $ref: "#/components/schemas/ClinicalFact" }
         safetyAlerts: { type: array, items: { type: object } }
         billingSuggestions: { type: array, items: { type: object } }
     AuditLogEntry:

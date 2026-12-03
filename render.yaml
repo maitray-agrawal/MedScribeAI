@@ -1,0 +1,37 @@
+# Render Blueprint for MedScribeAI Express Application API
+# NOTE: Render free tier provides 512 MB RAM and no GPU.
+# Do NOT host transformer models (Whisper, IndicConformer, XLM-R, Qwen) on Render free tier.
+# Transformer inference runs on a separate stateless GPU/high-RAM host via INFERENCE_BASE_URL.
+
+services:
+  - type: web
+    name: medscribe-api
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci && npm run build
+    startCommand: node dist/server.cjs
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SERVE_FRONTEND
+        value: "false"
+      - key: SOAP_PROVIDER
+        value: auto
+      - key: ENABLE_LANG_ID
+        value: "false"
+      - key: ENABLE_TRANSCRIPT_POSTPROCESSING
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTH_SECRET
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: INFERENCE_BASE_URL
+        sync: false
+      - key: INFERENCE_API_KEY
+        sync: false

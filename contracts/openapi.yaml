@@ -1,0 +1,826 @@
+openapi: 3.1.0
+info:
+  title: MedScribeAI Clinical Documentation API
+  version: 1.0.0
+  description: |
+    Canonical OpenAPI contract for MedScribeAI (Express Application API).
+    Preserves legacy compatibility routes (/api/health, /api/medscribe/generate)
+    alongside authenticated, clinic-scoped /api/v1 clinical workflow endpoints.
+    Express is the sole writer of clinical records, immutable versions, approvals, and audit logs.
+servers:
+  - url: http://localhost:3000
+    description: Local Express + Vite server
+  - url: https://medscribe-api.onrender.com
+    description: Render production API
+tags:
+  - name: System
+  - name: Legacy
+  - name: Auth
+  - name: Clinics
+  - name: Patients
+  - name: Encounters
+  - name: Pipeline
+  - name: Approvals
+  - name: Exports
+  - name: Audit
+security:
+  - bearerAuth: []
+paths:
+  /api/health:
+    get:
+      tags: [System, Legacy]
+      summary: Legacy liveness check (preserved shape)
+      security: []
+      responses:
+        "200":
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, app]
+                properties:
+                  status: { type: string, const: ok }
+                  app: { type: string, const: MedScribe Lite }
+  /api/medscribe/generate:
+    post:
+      tags: [Legacy]
+      summary: Legacy single-pass SOAP draft generation (preserved response shape)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegacyGenerateRequest"
+      responses:
+        "200":
+          description: Structured SOAP note JSON
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SOAPNote"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "500":
+          description: Sanitized generation error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /api/v1/health:
+    get:
+      tags: [System]
+      summary: Liveness probe
+      security: []
+      responses:
+        "200":
+          description: Alive
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, timestamp]
+                properties:
+                  status: { type: string, enum: [ok] }
+                  service: { type: string }
+                  timestamp: { type: string, format: date-time }
+  /api/v1/ready:
+    get:
+      tags: [System]
+      summary: Readiness probe (database + inference adapter connectivity)
+      security: []
+      responses:
+        "200":
+          description: Ready
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, database, inference]
+                properties:
+                  status: { type: string, enum: [ready, degraded] }
+                  database: { type: string, enum: [connected, memory, error] }
+                  inference: { type: string, enum: [configured, local_fallback, unreachable] }
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate user and issue signed bearer token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+      responses:
+        "200":
+          description: Authenticated session
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginResponse" }
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke current bearer token
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revoked]
+                properties:
+                  revoked: { type: boolean }
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      summary: Get current authenticated user profile and clinic scope
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserProfile" }
+  /api/v1/clinics/{clinicId}:
+    get:
+      tags: [Clinics]
+      summary: Read clinic metadata and prescription header settings
+      parameters:
+        - $ref: "#/components/parameters/ClinicId"
+      responses:
+        "200":
+          description: Clinic record
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Clinic" }
+    patch:
+      tags: [Clinics]
+      summary: Update clinic profile (Clinic Admin / Super Admin)
+      parameters:
+        - $ref: "#/components/parameters/ClinicId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                address: { type: string }
+                prescriptionHeader: { type: string }
+      responses:
+        "200":
+          description: Updated clinic
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Clinic" }
+  /api/v1/clinics/{clinicId}/users:
+    get:
+      tags: [Clinics]
+      summary: List clinic staff accounts (Clinic Admin / Super Admin)
+      parameters:
+        - $ref: "#/components/parameters/ClinicId"
+      responses:
+        "200":
+          description: Staff list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users]
+                properties:
+                  users:
+                    type: array
+                    items: { $ref: "#/components/schemas/UserProfile" }
+    post:
+      tags: [Clinics]
+      summary: Provision a user in the clinic (Clinic Admin / Super Admin)
+      parameters:
+        - $ref: "#/components/parameters/ClinicId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserProfile" }
+  /api/v1/clinics/{clinicId}/users/{userId}:
+    patch:
+      tags: [Clinics]
+      summary: Update staff role or active status
+      parameters:
+        - $ref: "#/components/parameters/ClinicId"
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role: { $ref: "#/components/schemas/UserRole" }
+                isActive: { type: boolean }
+                credentials: { type: string }
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserProfile" }
+  /api/v1/clinics/{clinicId}/patients:
+    get:
+      tags: [Patients]
+      summary: List or search patients within a clinic
+      parameters:
+        - $ref: "#/components/parameters/ClinicId"
+        - name: q
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Patients list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [patients]
+                properties:
+                  patients:
+                    type: array
+                    items: { $ref: "#/components/schemas/Patient" }
+    post:
+      tags: [Patients]
+      summary: Register a patient in the clinic
+      parameters:
+        - $ref: "#/components/parameters/ClinicId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatientCreateRequest" }
+      responses:
+        "201":
+          description: Patient created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+  /api/v1/patients/{patientId}:
+    get:
+      tags: [Patients]
+      summary: Fetch patient demographics and baseline history
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Patient record
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+    patch:
+      tags: [Patients]
+      summary: Update patient demographics or baseline history
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatientUpdateRequest" }
+      responses:
+        "200":
+          description: Updated patient
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+  /api/v1/clinics/{clinicId}/encounters:
+    get:
+      tags: [Encounters]
+      summary: List encounters for a clinic
+      parameters:
+        - $ref: "#/components/parameters/ClinicId"
+        - name: status
+          in: query
+          schema: { type: string, enum: [intake, draft, in_review, approved] }
+        - name: patientId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Encounter summaries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [encounters]
+                properties:
+                  encounters:
+                    type: array
+                    items: { $ref: "#/components/schemas/Encounter" }
+    post:
+      tags: [Encounters]
+      summary: Start a new clinical encounter in intake state
+      parameters:
+        - $ref: "#/components/parameters/ClinicId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patientId]
+              properties:
+                patientId: { type: string, format: uuid }
+                attendingDoctorId: { type: string, format: uuid }
+                encounterType: { type: string }
+                chiefComplaintHint: { type: string }
+      responses:
+        "201":
+          description: Encounter created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Encounter" }
+  /api/v1/encounters/{encounterId}:
+    get:
+      tags: [Encounters]
+      summary: Fetch encounter detail including transcripts, latest version, evidence spans, alerts, billing, and versions
+      parameters:
+        - $ref: "#/components/parameters/EncounterId"
+      responses:
+        "200":
+          description: Encounter detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EncounterDetail" }
+  /api/v1/encounters/{encounterId}/audio/upload-url:
+    post:
+      tags: [Pipeline]
+      summary: Issue signed audio upload metadata and register audio asset
+      parameters:
+        - $ref: "#/components/parameters/EncounterId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mimeType, sizeBytes]
+              properties:
+                mimeType: { type: string }
+                sizeBytes: { type: integer, minimum: 1, maximum: 26214400 }
+                sha256: { type: string }
+      responses:
+        "201":
+          description: Upload URL issued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [audioAssetId, storageKey, uploadUrl, expiresAt]
+                properties:
+                  audioAssetId: { type: string, format: uuid }
+                  storageKey: { type: string }
+                  uploadUrl: { type: string }
+                  expiresAt: { type: string, format: date-time }
+  /api/v1/encounters/{encounterId}/transcribe:
+    post:
+      tags: [Pipeline]
+      summary: Persist manual transcript (bypassing ASR) or transcribe audio via ASR adapter
+      parameters:
+        - $ref: "#/components/parameters/EncounterId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                manualText: { type: string }
+                audioAssetId: { type: string, format: uuid }
+                audioBase64: { type: string }
+                audioMimeType: { type: string }
+                languageHint: { type: string }
+      responses:
+        "201":
+          description: Immutable transcript version created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TranscriptRecord" }
+  /api/v1/encounters/{encounterId}/generate-draft:
+    post:
+      tags: [Pipeline]
+      summary: Run IE -> Candidate Normalization -> SOAP Draft -> Deterministic Evidence Gate + Verifier + Drug Safety
+      parameters:
+        - $ref: "#/components/parameters/EncounterId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                transcriptId: { type: string, format: uuid }
+                provider: { type: string, enum: [gemini, qwen, auto] }
+      responses:
+        "201":
+          description: Draft version generated (never auto-approved)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DraftGenerationResult" }
+  /api/v1/encounters/{encounterId}/draft:
+    patch:
+      tags: [Approvals]
+      summary: Doctor edits SOAP draft or billing suggestions; spawns new draft version if latest is approved
+      parameters:
+        - $ref: "#/components/parameters/EncounterId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [soapNote]
+              properties:
+                soapNote: { $ref: "#/components/schemas/SOAPNote" }
+                billingSuggestions:
+                  type: array
+                  items: { $ref: "#/components/schemas/BillingSuggestionInput" }
+                acknowledgedAlertIds:
+                  type: array
+                  items: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Updated or newly spawned draft version
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SOAPNoteVersion" }
+  /api/v1/encounters/{encounterId}/approve:
+    post:
+      tags: [Approvals]
+      summary: Doctor explicitly approves and signs a specific draft note version (binds note_version_id + content_hash)
+      parameters:
+        - $ref: "#/components/parameters/EncounterId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [noteVersionId, contentHash]
+              properties:
+                noteVersionId: { type: string, format: uuid }
+                contentHash: { type: string, minLength: 64, maxLength: 64 }
+                attestationNote: { type: string }
+      responses:
+        "200":
+          description: Immutable approved note version
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SOAPNoteVersion" }
+        "409":
+          description: Content hash mismatch or version already approved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /api/v1/encounters/{encounterId}/versions:
+    get:
+      tags: [Approvals]
+      summary: List all immutable and draft note versions for an encounter
+      parameters:
+        - $ref: "#/components/parameters/EncounterId"
+      responses:
+        "200":
+          description: Version history
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [versions]
+                properties:
+                  versions:
+                    type: array
+                    items: { $ref: "#/components/schemas/SOAPNoteVersion" }
+  /api/v1/encounters/{encounterId}/versions/{versionId}/fhir:
+    get:
+      tags: [Exports]
+      summary: Export HL7 FHIR R4 Bundle for an APPROVED note version ONLY
+      parameters:
+        - $ref: "#/components/parameters/EncounterId"
+        - name: versionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: FHIR R4 Collection Bundle
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [resourceType, id, type, timestamp, entry]
+                properties:
+                  resourceType: { type: string, const: Bundle }
+                  id: { type: string }
+                  type: { type: string, const: collection }
+                  timestamp: { type: string, format: date-time }
+                  entry: { type: array, items: { type: object } }
+        "409":
+          description: Version is not approved (draft/superseded export forbidden)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /api/v1/clinics/{clinicId}/audit-logs:
+    get:
+      tags: [Audit]
+      summary: Paginated non-PHI audit trail for Clinic Admin / Super Admin
+      parameters:
+        - $ref: "#/components/parameters/ClinicId"
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: Audit log events
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [logs, total]
+                properties:
+                  logs:
+                    type: array
+                    items: { $ref: "#/components/schemas/AuditLogEntry" }
+                  total: { type: integer }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: SignedToken
+  parameters:
+    ClinicId:
+      name: clinicId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    EncounterId:
+      name: encounterId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    UserRole:
+      type: string
+      enum: [super_admin, clinic_admin, doctor, receptionist, patient]
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        code: { type: string }
+        requestId: { type: string }
+    UserProfile:
+      type: object
+      required: [id, clinicId, email, role, fullName, isActive]
+      properties:
+        id: { type: string, format: uuid }
+        clinicId: { type: string, format: uuid }
+        email: { type: string, format: email }
+        role: { $ref: "#/components/schemas/UserRole" }
+        fullName: { type: string }
+        credentials: { type: [string, "null"] }
+        isActive: { type: boolean }
+    LoginResponse:
+      type: object
+      required: [token, expiresAt, user]
+      properties:
+        token: { type: string }
+        expiresAt: { type: string, format: date-time }
+        user: { $ref: "#/components/schemas/UserProfile" }
+    CreateUserRequest:
+      type: object
+      required: [email, password, role, fullName]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
+        role: { $ref: "#/components/schemas/UserRole" }
+        fullName: { type: string }
+        credentials: { type: string }
+    Clinic:
+      type: object
+      required: [id, organizationId, name]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        name: { type: string }
+        address: { type: [string, "null"] }
+        prescriptionHeader: { type: [string, "null"] }
+    PatientInfoInput:
+      type: object
+      required: [name, age]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        age: { type: [number, string] }
+        sex: { type: string }
+        gender: { type: string }
+        medicalHistory: { type: string }
+        currentMedications: { type: string }
+        knownAllergies: { type: string }
+        encounterType: { type: string }
+        clinicLocation: { type: string }
+    LegacyGenerateRequest:
+      type: object
+      properties:
+        patientInfo: { $ref: "#/components/schemas/PatientInfoInput" }
+        transcript: { type: string }
+        audioBase64: { type: string }
+        audioMimeType: { type: string }
+    Patient:
+      type: object
+      required: [id, clinicId, fullName, dobOrAge]
+      properties:
+        id: { type: string, format: uuid }
+        clinicId: { type: string, format: uuid }
+        mrn: { type: [string, "null"] }
+        fullName: { type: string }
+        dobOrAge: { type: string }
+        sex: { type: [string, "null"] }
+        medicalHistory: { type: [string, "null"] }
+        currentMedications: { type: [string, "null"] }
+        knownAllergies: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    PatientCreateRequest:
+      type: object
+      required: [fullName, dobOrAge]
+      properties:
+        mrn: { type: string }
+        fullName: { type: string }
+        dobOrAge: { type: string }
+        sex: { type: string }
+        medicalHistory: { type: string }
+        currentMedications: { type: string }
+        knownAllergies: { type: string }
+    PatientUpdateRequest:
+      type: object
+      properties:
+        fullName: { type: string }
+        dobOrAge: { type: string }
+        sex: { type: string }
+        medicalHistory: { type: string }
+        currentMedications: { type: string }
+        knownAllergies: { type: string }
+    Encounter:
+      type: object
+      required: [id, clinicId, patientId, createdBy, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        clinicId: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        createdBy: { type: string, format: uuid }
+        attendingDoctorId: { type: [string, "null"], format: uuid }
+        encounterType: { type: string }
+        status: { type: string, enum: [intake, draft, in_review, approved] }
+        currentVersionId: { type: [string, "null"], format: uuid }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    TranscriptRecord:
+      type: object
+      required: [id, encounterId, versionNumber, sourceType, rawText, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        encounterId: { type: string, format: uuid }
+        audioAssetId: { type: [string, "null"], format: uuid }
+        versionNumber: { type: integer }
+        sourceType: { type: string, enum: [manual, asr] }
+        languageCode: { type: [string, "null"] }
+        rawText: { type: string }
+        postprocessedText: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+    SOAPNote:
+      type: object
+      required: [subjective, objective, assessment, plan]
+      properties:
+        subjective: { type: object }
+        objective: { type: object }
+        assessment: { type: object }
+        plan: { type: object }
+        billing_suggestions: { type: object }
+        safety_alerts: { type: array, items: { type: object } }
+        meta: { type: object }
+        documentation_confidence: { type: object }
+    SOAPNoteVersion:
+      type: object
+      required: [id, encounterId, versionNumber, status, soapPayload, contentSha256, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        encounterId: { type: string, format: uuid }
+        versionNumber: { type: integer }
+        status: { type: string, enum: [draft, approved, superseded] }
+        soapPayload: { $ref: "#/components/schemas/SOAPNote" }
+        contentSha256: { type: string }
+        approvedBy: { type: [string, "null"], format: uuid }
+        approvedAt: { type: [string, "null"], format: date-time }
+        parentVersionId: { type: [string, "null"], format: uuid }
+        createdAt: { type: string, format: date-time }
+    EvidenceSpan:
+      type: object
+      required: [id, soapVersionId, section, claimPath, claimText, epistemicStatus, temporality, provenance, verificationStatus]
+      properties:
+        id: { type: string, format: uuid }
+        soapVersionId: { type: string, format: uuid }
+        transcriptId: { type: [string, "null"], format: uuid }
+        section: { type: string, enum: [S, O, A, P] }
+        claimPath: { type: string }
+        claimText: { type: string }
+        sourceQuote: { type: [string, "null"] }
+        startOffset: { type: [integer, "null"] }
+        endOffset: { type: [integer, "null"] }
+        epistemicStatus: { type: string, enum: [present, absent, uncertain] }
+        temporality: { type: string, enum: [current, past, planned, unknown] }
+        provenance: { type: string, enum: [ai_extracted, clinician_entered] }
+        verificationStatus: { type: string, enum: [supported, unknown, contradicted] }
+    BillingSuggestionInput:
+      type: object
+      required: [codeSystem, code, description]
+      properties:
+        codeSystem: { type: string, enum: [ICD-10, CPT] }
+        code: { type: string }
+        description: { type: string }
+        confidence: { type: string }
+        rationale: { type: string }
+        isConfirmedByDoctor: { type: boolean, default: false }
+    DraftGenerationResult:
+      type: object
+      required: [version, evidenceSpans, safetyAlerts, billingSuggestions, verificationSummary, verifyBeforeBilling]
+      properties:
+        version: { $ref: "#/components/schemas/SOAPNoteVersion" }
+        evidenceSpans:
+          type: array
+          items: { $ref: "#/components/schemas/EvidenceSpan" }
+        safetyAlerts: { type: array, items: { type: object } }
+        billingSuggestions: { type: array, items: { type: object } }
+        verificationSummary:
+          type: object
+          required: [gatePassed, supportedCount, unknownCount, contradictedCount]
+          properties:
+            gatePassed: { type: boolean }
+            supportedCount: { type: integer }
+            unknownCount: { type: integer }
+            contradictedCount: { type: integer }
+        verifyBeforeBilling: { type: boolean, const: true }
+    EncounterDetail:
+      type: object
+      required: [encounter, patient, transcripts, versions, evidenceSpans, safetyAlerts, billingSuggestions]
+      properties:
+        encounter: { $ref: "#/components/schemas/Encounter" }
+        patient: { $ref: "#/components/schemas/Patient" }
+        transcripts: { type: array, items: { $ref: "#/components/schemas/TranscriptRecord" } }
+        versions: { type: array, items: { $ref: "#/components/schemas/SOAPNoteVersion" } }
+        evidenceSpans: { type: array, items: { $ref: "#/components/schemas/EvidenceSpan" } }
+        safetyAlerts: { type: array, items: { type: object } }
+        billingSuggestions: { type: array, items: { type: object } }
+    AuditLogEntry:
+      type: object
+      required: [id, clinicId, action, resourceType, resourceId, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        clinicId: { type: string, format: uuid }
+        actorUserId: { type: [string, "null"], format: uuid }
+        actorRole: { type: [string, "null"] }
+        action: { type: string }
+        resourceType: { type: string }
+        resourceId: { type: string }
+        metadataJson: { type: object }
+        ipHash: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }

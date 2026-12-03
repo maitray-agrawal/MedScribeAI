@@ -1,0 +1,101 @@
+{
+  "schema_version": "1.0.0",
+  "render_free_tier_ram_mb": 512,
+  "render_free_tier_can_host_transformers": false,
+  "pipeline_order": [
+    "asr_adapter",
+    "language_id_optional_flag_guarded_non_blocking",
+    "transcript_postprocessing_disabled_by_default",
+    "clinical_ie_adapter",
+    "concept_normalizer_candidates_only",
+    "soap_draft_generator",
+    "deterministic_evidence_gate",
+    "secondary_faithfulness_verifier",
+    "clinician_review_and_explicit_approval"
+  ],
+  "models": [
+    {
+      "id": "gemini-3.6-flash",
+      "stage": "soap_draft",
+      "provider": "google_genai_api",
+      "readiness": "REFERENCE_API",
+      "estimated_local_ram_mb": 0,
+      "render_free_compatible": true,
+      "notes": "Cloud API called from Express adapter via GEMINI_API_KEY."
+    },
+    {
+      "id": "Systran/faster-whisper-small",
+      "stage": "asr",
+      "provider": "ctranslate2_int8",
+      "readiness": "EVALUATED_SYNTHETIC_CPU",
+      "estimated_local_ram_mb": 950,
+      "render_free_compatible": false,
+      "notes": "Requires > 512 MB RAM; host on dedicated GPU/CPU inference worker."
+    },
+    {
+      "id": "ai4bharat/indic-conformer-600m-multilingual",
+      "stage": "asr",
+      "provider": "huggingface_gated",
+      "readiness": "BLOCKED_HF_TOKEN_REQUIRED",
+      "estimated_local_ram_mb": 2600,
+      "render_free_compatible": false,
+      "notes": "Requires HF_TOKEN and GPU/high-RAM host."
+    },
+    {
+      "id": "lid_xlsr_free",
+      "stage": "language_id",
+      "provider": "wav2vec2",
+      "readiness": "UNSUITABLE_MANDATORY_ROUTING",
+      "flag": "ENABLE_LANG_ID=false",
+      "estimated_local_ram_mb": 1400,
+      "render_free_compatible": false,
+      "notes": "DEC-05: Optional, flag-guarded, non-blocking only."
+    },
+    {
+      "id": "postproc_mt5_free",
+      "stage": "transcript_postprocessing",
+      "provider": "mt5_small",
+      "readiness": "NOT_RECOMMENDED_DEFAULT",
+      "flag": "ENABLE_TRANSCRIPT_POSTPROCESSING=false",
+      "estimated_local_ram_mb": 1300,
+      "render_free_compatible": false,
+      "notes": "Disabled by default to preserve verbatim transcript evidence."
+    },
+    {
+      "id": "clinical_ie_free",
+      "stage": "clinical_ie",
+      "provider": "xlm_roberta_base",
+      "readiness": "CHECKPOINT_PRESENT_NOT_LOAD_VERIFIED",
+      "estimated_local_ram_mb": 1200,
+      "render_free_compatible": false,
+      "notes": "Must run on dedicated inference host; deterministic lexical IE fallback runs on Express."
+    },
+    {
+      "id": "concept_normalizer_free",
+      "stage": "concept_normalization",
+      "provider": "bert_base",
+      "readiness": "CANDIDATES_ONLY",
+      "estimated_local_ram_mb": 650,
+      "render_free_compatible": false,
+      "notes": "Outputs unconfirmed terminology candidates only."
+    },
+    {
+      "id": "Qwen/Qwen3-4B-Instruct-2507",
+      "stage": "soap_draft",
+      "provider": "vllm_or_transformers",
+      "readiness": "PROPOSED_BENCHMARK_CANDIDATE",
+      "estimated_local_ram_mb": 8500,
+      "render_free_compatible": false,
+      "notes": "Requires dedicated GPU host (T4/L4/A10G)."
+    },
+    {
+      "id": "deterministic_evidence_gate",
+      "stage": "verification_hard_gate",
+      "provider": "express_deterministic",
+      "readiness": "INTEGRATED",
+      "estimated_local_ram_mb": 5,
+      "render_free_compatible": true,
+      "notes": "Hard gate verifying transcript quotes/spans, negation parity, and dosage parity. Missing evidence = unknown."
+    }
+  ]
+}

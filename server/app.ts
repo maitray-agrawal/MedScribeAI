@@ -1,0 +1,141 @@
+import express, { Express } from 'express';
+import { GeminiSOAPGeneratorAdapter } from './adapters/geminiSoapAdapter';
+import { createInferenceAdapters } from './adapters/httpInferenceAdapter';
+import { PipelineOrchestrator } from './adapters/pipelineOrchestrator';
+import {
+  ASRAdapter,
+  ClinicalIEAdapter,
+  ConceptNormalizerAdapter,
+  FaithfulnessVerifierAdapter,
+  LanguageIdAdapter,
+  PostprocessorAdapter,
+  SOAPGeneratorAdapter,
+} from './adapters/types';
+import { loadServerConfig, ServerConfig } from './config/env';
+import { createStore } from './db/pool';
+import { ClinicalStore } from './db/store';
+import { createAuthMiddleware } from './middleware/auth';
+import {
+  attachRequestId,
+  corsAllowlist,
+  createRateLimiter,
+  sanitizedErrorHandler,
+  securityHeaders,
+} from './middleware/security';
+import { createHealthRouter } from './routes/health';
+import { createLegacyMedscribeRouter } from './routes/legacyMedscribe';
+import { createApprovalsRouter } from './routes/v1/approvals';
+import { createAuditRouter } from './routes/v1/audit';
+import { createAuthRouter } from './routes/v1/auth';
+import { createClinicsRouter } from './routes/v1/clinics';
+import { createEncountersRouter } from './routes/v1/encounters';
+import { createExportsRouter } from './routes/v1/exports';
+import { createPatientsRouter } from './routes/v1/patients';
+import { createPipelineRouter } from './routes/v1/pipeline';
+import { ApprovalsService } from './services/approvalsService';
+import { AuditService } from './services/auditService';
+import { AuthService } from './services/authService';
+import { EncountersService } from './services/encountersService';
+import { ExtractionService } from './services/extractionService';
+import { FhirExportService } from './services/fhirExportService';
+import { PatientsService } from './services/patientsService';
+import { SoapDraftingService } from './services/soapDraftingService';
+import { TranscriptionService } from './services/transcriptionService';
+import { VerificationService } from './services/verificationService';
+
+export interface AppOverrides {
+  config?: Partial<ServerConfig>;
+  store?: ClinicalStore;
+  geminiAdapter?: GeminiSOAPGeneratorAdapter;
+  asrAdapter?: ASRAdapter;
+  langIdAdapter?: LanguageIdAdapter;
+  postprocessorAdapter?: PostprocessorAdapter;
+  ieAdapter?: ClinicalIEAdapter;
+  normalizerAdapter?: ConceptNormalizerAdapter;
+  qwenSoapAdapter?: SOAPGeneratorAdapter;
+  verifierAdapter?: FaithfulnessVerifierAdapter;
+}
+
+export function createApp(overrides: AppOverrides = {}): {
+  app: Express;
+  config: ServerConfig;
+  store: ClinicalStore;
+} {
+  const baseConfig = loadServerConfig();
+  const config: ServerConfig = { ...baseConfig, ...overrides.config };
+  const store = overrides.store || createStore(config);
+
+  const adapters = createInferenceAdapters(config);
+  const geminiAdapter =
+    overrides.geminiAdapter || new GeminiSOAPGeneratorAdapter(config.geminiApiKey, config.geminiModel);
+
+  const auditService = new AuditService(store);
+  const authService = new AuthService(config, store, auditService);
+  const patientsService = new PatientsService(store, auditService);
+  const encountersService = new EncountersService(store, auditService);
+  const transcriptionService = new TranscriptionService(
+    config,
+    store,
+    overrides.asrAdapter || adapters.asr,
+    overrides.langIdAdapter || adapters.langId,
+    overrides.postprocessorAdapter || adapters.postprocessor,
+    auditService
+  );
+  const extractionService = new ExtractionService(
+    store,
+    overrides.ieAdapter || adapters.ie,
+    overrides.normalizerAdapter || adapters.normalizer
+  );
+  const soapDraftingService = new SoapDraftingService(
+    config,
+    store,
+    geminiAdapter,
+    (overrides.qwenSoapAdapter as typeof adapters.qwenSoap) || adapters.qwenSoap
+  );
+  const verificationService = new VerificationService(
+    store,
+    overrides.verifierAdapter || adapters.verifier
+  );
+  const orchestrator = new PipelineOrchestrator(
+    store,
+    extractionService,
+    soapDraftingService,
+    verificationService,
+    auditService
+  );
+  const approvalsService = new ApprovalsService(store, auditService);
+  const fhirExportService = new FhirExportService(store, auditService);
+
+  const authMw = createAuthMiddleware(config, store);
+
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(attachRequestId);
+  app.use(securityHeaders);
+  app.use(corsAllowlist(config));
+  app.use(createRateLimiter(config.rateLimitMax, config.rateLimitWindowMs));
+  app.use(express.json({ limit: '50mb' }));
+
+  // Public health & backward-compatible legacy endpoint
+  app.use(createHealthRouter(config, store));
+  app.use(createLegacyMedscribeRouter(geminiAdapter));
+
+  // Versioned /api/v1 clinical platform endpoints
+  app.use(createAuthRouter(authService, authMw));
+  app.use(createClinicsRouter(store, authService, auditService, authMw));
+  app.use(createPatientsRouter(patientsService, authMw));
+  app.use(createEncountersRouter(encountersService, authMw));
+  app.use(createPipelineRouter(transcriptionService, orchestrator, authMw));
+  app.use(createApprovalsRouter(approvalsService, authMw));
+  app.use(createExportsRouter(fhirExportService, authMw));
+  app.use(createAuditRouter(auditService, authMw));
+
+  // JSON 404 for unknown /api/* routes (before any SPA static fallback)
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API route not found', code: 'NOT_FOUND' });
+  });
+
+  app.use(sanitizedErrorHandler);
+
+  return { app, config, store };
+}

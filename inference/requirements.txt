@@ -1,0 +1,11 @@
+# Lightweight stateless FastAPI control-plane runtime (fits CPU test environments)
+fastapi>=0.115.0,<1.0.0
+uvicorn>=0.30.0,<1.0.0
+pydantic>=2.9.0,<3.0.0
+psutil>=6.0.0,<7.0.0
+
+# Optional GPU/Transformer dependencies (DO NOT install on Render free 512MB tier):
+# faster-whisper>=1.0.3
+# torch>=2.4.0
+# transformers>=4.46.0
+# ctranslate2>=4.4.0

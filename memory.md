@@ -267,3 +267,14 @@ Initial deep-dive audit of the existing MedScribe Lite codebase and setup of the
 - **Blockers / Findings Noted**:
   - Workspace has no `.git` directory (`MedScribeAI-main` extracted archive), `gh` is not authenticated, and `git ls-remote` hit `SEC_E_UNTRUSTED_ROOT`, so Git commit & push must be executed from an authenticated clone.
   - The 9 Colab notebooks (`01`–`08`) and Google Drive checkpoints are not present in this repository (`NOT INSPECTED`).
+
+
+---
+
+## Session Log: 2026-12-03 — Member B Backend Modularization, Contract Gate, Migrations & Inference Boundary
+
+### Summary of Work
+- **OpenAPI Contract (`contracts/openapi.yaml`)**: Defined OpenAPI 3.1.0 contract covering preserved legacy endpoints (`/api/health`, `/api/medscribe/generate`) and full `/api/v1/*` clinical workflow endpoints, unblocking Ticket A2 (`CHG-02`).
+- **Database Schema & Immutability (`migrations/001_initial_schema.sql`, `002_immutability_and_constraints.sql`, `server/db/*`)**: Implemented PostgreSQL schema with triggers enforcing immutability of approved `soap_note_versions`, `transcripts`, and append-only `audit_logs`, plus `MemoryClinicalStore` parity for deterministic tests and `server/db/migrate.ts` (`npm run db:check`, `npm run db:migrate`).
+- **Modular Express Platform (`server/**`, `server.ts`)**: Built `auth`, `patients`, `encounters`, `transcription` (manual bypass + ASR adapter + non-blocking flag-guarded LangID per `DEC-05` + disabled-by-default postprocessing), `extraction` (IE + candidate-only normalization), `soapDrafting` (Gemini / Qwen inference adapter), `verification` (deterministic quote/span hard gate where missing evidence = `unknown` + secondary verifier + curated drug safety engine), `approvals` (version + SHA-256 hash binding, post-approval draft spawning), `fhirExport` (approved-only export, `rx.duration` fix, unconfirmed ICD-10 status), and non-PHI `audit` logging.
+- **Stateless Inference & Deployment (`inference/**`, `models/**`, `render.yaml`, `.github/workflows/ci.yml`)**: Implemented stateless FastAPI inference service (zero DB credentials) with RSS/traced memory & latency telemetry, model registry documenting Render free-tier 512 MB constraints, and Render Blueprint (`render.yaml`).

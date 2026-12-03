@@ -26,6 +26,9 @@ jobs:
       - name: Type check (Lint)
         run: npm run lint
 
+      - name: Validate SQL migrations
+        run: npm run db:check
+
       - name: Run unit & smoke tests
         run: npm run test
 

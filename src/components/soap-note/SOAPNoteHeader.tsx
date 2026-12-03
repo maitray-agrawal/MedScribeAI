@@ -64,7 +64,7 @@ export const SOAPNoteHeader: React.FC<SOAPNoteHeaderProps> = ({
     }
   })();
 
-  const isDoctorOrAdmin = userRole === 'doctor' || userRole === 'admin';
+  const isDoctor = userRole === 'doctor';
 
   return (
     <div id="soap-note-header" className="px-5 py-4 bg-white border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
@@ -194,7 +194,7 @@ export const SOAPNoteHeader: React.FC<SOAPNoteHeaderProps> = ({
           </button>
         )}
 
-        {isDoctorOrAdmin && onApproveNote && workflowStatus !== 'approved' && (
+        {isDoctor && onApproveNote && workflowStatus !== 'approved' && (
           <button
             id="btn-approve-soap"
             type="button"
@@ -206,7 +206,7 @@ export const SOAPNoteHeader: React.FC<SOAPNoteHeaderProps> = ({
           </button>
         )}
 
-        {isDoctorOrAdmin && onRejectNote && workflowStatus !== 'rejected' && (
+        {isDoctor && onRejectNote && workflowStatus !== 'rejected' && (
           <button
             id="btn-reject-soap"
             type="button"

@@ -39,19 +39,19 @@ Primary care clinics and low-resource outpatient facilities face heavy clinical 
 
 | Dimension | CURRENT Repository State | PROPOSED Target Product |
 |---|---|---|
-| **Connectivity Model** | Online-only Cloud Gemini (`offlineLocalEngine.ts` & `languageDetector.ts` removed in Ticket A1) (`VERIFIED IMPLEMENTED`); `localStorage` PHI removed in `work/frontend-clinical-workflow` | **ONLINE-ONLY** web application backed by Neon PostgreSQL (`PROPOSED` / in `work/*` branches) |
-| **Frontend** | React 19 + TypeScript + Vite 6 + Tailwind CSS v4 (`VERIFIED IMPLEMENTED`) | Preserve React + TypeScript + Vite stack (`work/frontend-clinical-workflow`: AI Draft / Approve gate, Evidence tab, light surfaces) |
-| **Backend** | `feature/developer-a-a1-online-only`: `server.ts` (2 routes); `work/backend-clinical-platform`: modular `/api/v1/*` + OpenAPI (`27` paths) + Neon DDL | Modular Express API with auth, RBAC, versioning, audit logging, and model adapters |
-| **AI Generation** | Direct `@google/genai` call in `server.ts` (`feature/*`); Python adapters & 20-case safety suite in `work/asr-model-research` & `work/clinical-ie-verifier` | Adapter layer benchmarking pretrained open-weight models (Whisper / IndicConformer, Qwen3-4B / Qwen2.5-1.5B, XLM-R IE) |
-| **Persistence** | `feature/*`: browser `localStorage` (`LEGACY`); `work/backend-clinical-platform` & `work/frontend-clinical-workflow`: server-backed Neon PostgreSQL schema & API client | Server-side Neon PostgreSQL (`PROPOSED`, awaiting `DATABASE_URL`) |
-| **Auth & Roles** | `feature/*`: absent; `work/backend-clinical-platform`: JWT/bcrypt auth + clinic RBAC (`doctor`/`nurse`/`chw`/`admin`) | Authenticated multi-role RBAC with least-privilege clinic isolation |
-| **Approval Gate** | `feature/*` baseline: premature `"Verified"` badge; `work/frontend-clinical-workflow` + `work/backend-clinical-platform`: explicit `"AI Draft"` -> `in_review` -> Doctor Approve & immutable version trigger | Explicit Doctor review, edit, approval, immutable note versions, and content hashes |
-| **Safety Posture** | Clinical documentation assistant; NOT an autonomous diagnostic or prescribing system | Hard invariant: no fabricated clinical facts, claim-level evidence grounding, editable "Verify before billing" codes |
+| **Connectivity Model** | Online-only Cloud workflow (`offlineLocalEngine.ts` & `languageDetector.ts` removed in A1; `localStorage` PHI removed in A2/workstream consolidation) (`VERIFIED IMPLEMENTED`) | **ONLINE-ONLY** web application backed by Neon PostgreSQL |
+| **Frontend** | React 19 + TypeScript + Vite 6 + Tailwind CSS v4 (`src/api/client.ts` + `src/App.tsx` + Evidence/Billing/FHIR panels, hardened in Task A5) (`VERIFIED IMPLEMENTED`) | Preserve React + TypeScript + Vite stack with server-backed encounters & strict approval gates |
+| **Backend** | Modular Express API (`server/app.ts`, `server/routes/v1/*`, OpenAPI `contracts/openapi.yaml`) + `server.ts` entrypoint + `compat.ts` v1 compatibility bridge (`VERIFIED IMPLEMENTED`) | Modular Express API with JWT auth, clinic RBAC, versioning, audit logging, and model adapters |
+| **AI Generation** | Direct `@google/genai` integration & pipeline orchestrator (`server/adapters/pipelineOrchestrator.ts`) + Python stateless FastAPI (`inference/`) & 20-case safety suite (`VERIFIED IMPLEMENTED`) | Adapter layer benchmarking & serving pretrained/fine-tuned open-weight models (Whisper / IndicConformer, Qwen, XLM-R IE) |
+| **Persistence** | `migrations/001..003` PostgreSQL DDL + `PgClinicalStore` (`DATABASE_URL` live execution unverified in CI/local) & `MemoryClinicalStore` (`TESTED IN-MEMORY`) | Server-side Neon PostgreSQL (`PgClinicalStore` when `DATABASE_URL` is configured) |
+| **Auth & Roles** | JWT/bcrypt auth + clinic RBAC (`super_admin`, `clinic_admin`, `doctor`, `nurse`, `chw`) + doctor-only approval gate (`VERIFIED IMPLEMENTED`) | Authenticated multi-role RBAC with least-privilege clinic isolation |
+| **Approval Gate** | Explicit `"AI Draft"` -> `in_review` -> Doctor Approve / Return for Correction with `noteVersionId` + `contentHash` (`VERIFIED IMPLEMENTED`) | Explicit Doctor review, edit, approval, immutable note versions, and content hashes |
+| **Safety Posture** | Clinical documentation assistant; unapproved FHIR export blocked in UI & backend; no fabricated clinical facts | Hard invariant: no fabricated clinical facts, claim-level evidence grounding, editable "Verify before billing" codes |
 
 ### Team & Current Stage
 - **Team:** Two primary developers — **Developer A** (Project Brain, frontend, evaluation, documentation) and **Developer B** (backend, database, auth, AI adapters), with **Workstream C** dataset & research alignment.
-- **Current Development Stage:** **Post-A4.3 Master Execution Cycle** across 5 independently tested `work/*` branches atop baseline `feature/developer-a-a1-online-only` (`6268cb7` / `e710cbd`).
-- **Immediate Next Steps:** Review and merge verified `work/*` branches into integration branch, provision `DATABASE_URL` (Neon), execute GPU-blocked benchmarks (`CUDA` + `HF_TOKEN`), and perform dual-clinician validation on sampled `dataset_v2` records.
+- **Current Development Stage:** **Canonical `main` Post-Merge Integration + Task A5 Hardening** — all approved workstreams consolidated on `main`, compatibility bridge active, frontend/API integration hardened and verified with mocked/in-memory tests.
+- **Immediate Next Steps:** Address remaining Member B backend OpenAPI/compat items, provision `DATABASE_URL` (Neon) to verify live PostgreSQL migrations & persistence, execute GPU-blocked benchmarks (`CUDA` + `HF_TOKEN`), and perform dual-clinician validation on sampled `dataset_v2` records.
 
 ---
 
@@ -105,19 +105,20 @@ What actually exists and runs in this repository today:
   - `TranscriptInput.tsx` supporting manual text entry, browser `SpeechRecognition` (`en-US` only), 25 MB audio file upload (base64 encoded in browser), and 6 pre-loaded synthetic scenarios (`SAMPLE_SCENARIOS` in `src/data/sampleScenarios.ts`).
   - `SOAPNoteView.tsx` + `src/components/soap-note/*` (`SOAPNoteHeader`, `SOAPNoteTabs`, `SubjectiveSection`, `ObjectiveSection`, `AssessmentSection`, `PlanSection`, `DocumentationConfidenceBadge`, `FHIRExportModal`) for viewing, inline-editing core fields/prescriptions, reading aloud via `window.speechSynthesis`, copying plain-text EHR output, and exporting FHIR R4 JSON bundles.
   - `SafetyAlertsPanel.tsx` merging backend AI alerts with deterministic alerts from `src/utils/drugInteractionChecker.ts` (`src/data/drugInteractions.ts`, 9 rules).
-  - `BillingCodingPanel.tsx` rendering read-only ICD-10 and CPT suggestions with copy-to-clipboard.
-  - `EncounterHistoryModal.tsx`, `ClinicAnalyticsModal.tsx`, and `PrintPrescriptionModal.tsx` backed by `localStorage` (`medscribe_lite_encounters_v1`).
-  - `src/i18n/` providing English (`en.ts`) and Spanish (`es.ts`) UI translations via `LanguageContext.tsx` (wired into `Header`, `PatientForm`, `TranscriptInput`, and `SOAPNoteHeader`, but **not** wired into all remaining components).
-- **Backend API (`server.ts`):**
-  - Express 4 server on hardcoded `PORT = 3000` (does **not** read `process.env.PORT` and does **not** import `dotenv`, despite `dotenv` being in `package.json`).
-  - `GET /api/health` returning `{ status: 'ok', app: 'MedScribe Lite' }`.
-  - `POST /api/medscribe/generate` calling `@google/genai` (`gemini-3.6-flash`, `temperature: 0.1`, `responseMimeType: 'application/json'`) with `<patient_demographics>` and `<clinical_transcript>` boundary tags and optional inline `audioBase64`.
-- **Online-Only Mode Enforcement (Ticket A1 Verified):**
-  - `src/utils/offlineLocalEngine.ts`, `src/utils/languageDetector.ts`, and `src/__tests__/offlineLocalEngine.test.tsx` are **deleted** from the repository (`VERIFIED IMPLEMENTED`). Online failures show `#error-banner` + `#btn-retry-generate` while preserving transcript & audio payload without fabricating offline SOAP notes.
+  - `BillingCodingPanel.tsx` supporting inline ICD-10 / CPT editing, code add/remove controls, and mandatory `"Verify before billing"` guardrail.
+  - `EncounterHistoryModal.tsx` and `ClinicAnalyticsModal.tsx` backed by server API endpoints (`src/api/client.ts`), with zero patient PHI stored in browser `localStorage`; `PrintPrescriptionModal.tsx` for clinic prescription output.
+  - `EvidenceTab.tsx` rendering claim-level evidence grounding, Raw vs. Normalized ASR diff inspection, and clinical safety alerts.
+  - `src/i18n/` providing English (`en.ts`) and Spanish (`es.ts`) UI translations via `LanguageContext.tsx` (wired into primary workstation components, with remaining modal/landing keys tracked in technical debt).
+- **Backend API (`server.ts` & `server/**`):**
+  - Modular Express 4 server (`server/app.ts`, mounted via `server.ts` reading `process.env.PORT` with `dotenv`) implementing `/api/health`, `/api/medscribe/generate`, and `/api/v1/*` routes (`auth`, `patients`, `encounters`, `pipeline`, `approvals`, `exports`, `audit`, plus `server/routes/v1/compat.ts` frontend compatibility bridge).
+  - OpenAPI contract in `contracts/openapi.yaml` and PostgreSQL DDL migrations in `migrations/001..003` (`PgClinicalStore` for PostgreSQL + `MemoryClinicalStore` for deterministic automated tests).
+  - Stateless Python FastAPI inference service under `inference/**` and model registry manifests under `models/**`.
+- **Online-Only & Approval Gate Enforcement (Tickets A1, A2, A5 & Integration Verified):**
+  - `src/utils/offlineLocalEngine.ts`, `src/utils/languageDetector.ts`, and `src/__tests__/offlineLocalEngine.test.tsx` are **deleted** from the repository (`VERIFIED IMPLEMENTED`). Online failures preserve transcript & base64 audio payload and display sanitized error + retry controls without fabricating offline SOAP notes.
+  - Frontend workflow enforces `"AI Draft"` -> `in_review` -> Doctor-only Approve / Return for Correction (`noteVersionId` + `contentHash`) and locks unapproved FHIR R4 export in both UI (`FHIRExportModal.tsx`) and backend (`409 NOT_APPROVED`).
 - **Verification & CI:**
-  - On baseline `feature/developer-a-a1-online-only`: `6` Vitest files (`41/41` tests) + `3` Python evaluation suites (`17/17` tests in `evaluation/tests/`), `tsc --noEmit` (0 errors), and `npm run build` (`VERIFIED BY TEST`).
-  - Independent `work/*` branches add: `work/backend-clinical-platform` (`7` Vitest files / `43/43` tests), `work/frontend-clinical-workflow` (`7` Vitest files / `47/47` tests), `work/asr-model-research` (`21/21` pytest), `work/clinical-ie-verifier` (`21/21` pytest + `20/20` safety regression cases), and `work/dataset-and-research` (`20/20` pytest incl. `dataset_v2.py`).
-  - `.github/workflows/ci.yml` running `npm ci`, `npm run lint`, `npm run test`, `npm run build` on `main`.
+  - Consolidated `main` verification runs Vitest (`src/__tests__/*` + `server/__tests__/*`), `tsc --noEmit`, `npm run db:check` (`3` SQL migrations), `npm run build` (`vite build` + `esbuild server.ts`), and `python -m pytest evaluation/tests inference/tests`. Mocked/in-memory suites verify code logic; live Neon `DATABASE_URL` execution and GPU (`CUDA` + `HF_TOKEN`) runs remain unverified locally.
+  - `.github/workflows/ci.yml` running CI checks on `main`.
 
 ---
 
@@ -136,20 +137,18 @@ The target **online-only** MedScribeAI platform transforms the current single-us
 
 Full specification: **[docs/PRD.md](docs/PRD.md)**.
 
-- **Current Implemented Core:** Single-session workstation (`PatientForm` -> `TranscriptInput` -> `POST /api/medscribe/generate` or `offlineLocalEngine` -> `SOAPNoteView`, `SafetyAlertsPanel`, `BillingCodingPanel`, `PrintPrescriptionModal`, `FHIRExportModal`) + `localStorage` history/analytics + static `LandingPage`.
-- **Major Gaps vs. Target PRD:**
-  1. Offline mode and `localStorage` persistence must be retired in favor of online PostgreSQL persistence.
-  2. Authentication, clinic workspaces, and 5-role RBAC (`PROPOSED`) do not exist.
-  3. Doctor approval gate, immutable versioning, content hashes, and audit logs (`PROPOSED`) do not exist; current UI prematurely displays `"Verified"` and `"Physician Approved"`.
-  4. Claim-level evidence grounding (exact transcript quotes/spans, present/absent/uncertain status, temporality) does not exist.
-  5. Multilingual ASR/NLP evaluation for English, Hindi, Marathi, and Hinglish code-switching is not yet implemented (`server.ts` relies solely on Gemini prompt instructions; `offlineLocalEngine.ts` is English-only).
-  6. Billing codes are not editable and lack the mandatory `"Verify before billing"` warning.
+- **Current Implemented Core:** Authenticated online-only workstation (`PatientForm` -> `TranscriptInput` -> `/api/v1/*` & `compat.ts` bridge / `/api/medscribe/generate` -> `SOAPNoteView`, `EvidenceTab`, `SafetyAlertsPanel`, `BillingCodingPanel`, `PrintPrescriptionModal`, `FHIRExportModal`) + server-backed encounter history (`EncounterHistoryModal`, `ClinicAnalyticsModal`) + static `LandingPage`.
+- **Remaining Operational & Integration Gaps:**
+  1. Live Neon PostgreSQL execution (`DATABASE_URL` + `npm run db:migrate`) is unverified in CI/local runs (automated backend tests use `MemoryClinicalStore`).
+  2. Live Gemini / GPU open-weight inference (`CUDA` + `HF_TOKEN` for `indic-conformer-600m-multilingual` & `whisper-large-v3-turbo`) and dual-clinician validation on `dataset_v2` are unverified locally.
+  3. OpenAPI spec parity (`contracts/openapi.yaml`) and audio multipart upload support (`>9 MB` raw audio base64 limit) have minor drift against `server/routes/v1/compat.ts` & `approvals.ts` (tracked for Member B).
+  4. Partial i18n coverage (`en.ts`/`es.ts` keys in secondary modals/landing) and full accessibility pass remain in progress.
 
 ---
 
-## 8. User Roles and Permissions (`PROPOSED` — None Implemented Today)
+## 8. User Roles and Permissions (`VERIFIED IMPLEMENTED` Auth/RBAC vs. Target Matrix)
 
-**Current Reality (`VERIFIED IMPLEMENTED`):** There is **no authentication, no login screen, and no role enforcement** in the codebase. Anyone opening the app can edit patient info, generate notes, edit notes, save to `localStorage`, print prescriptions, and export FHIR bundles. `LandingPage.tsx` contains a role `<select>` in a non-persisted demo lead form only.
+**Current Reality (`VERIFIED IMPLEMENTED`):** Backend JWT/bcrypt authentication (`server/routes/v1/auth.ts`, `server/services/authService.ts`) and clinic-scoped RBAC (`super_admin`, `clinic_admin`, `doctor`, `nurse`, `chw`) are implemented and integrated with `src/api/client.ts`. Only `doctor` users can execute final approval/rejection (`SOAPNoteHeader.tsx`, `server/services/approvalsService.ts`). Note: `GET /api/v1/clinics/:clinicId/audit-logs` restricts access to `super_admin` and `clinic_admin`, and frontend auth relies on in-memory bearer token state with `/api/v1/auth/me` session normalization.
 
 **Proposed Role Hierarchy (`PROPOSED` — see [docs/PRD.md](docs/PRD.md#user-roles-and-permissions) for full matrix):**
 
@@ -165,28 +164,28 @@ Full specification: **[docs/PRD.md](docs/PRD.md)**.
 
 Full details and diagrams: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
 
-- **Runtime Topology:** Single Node.js/Express process (`server.ts`, port `3000` hardcoded) serving both the API (`/api/*`) and the frontend (Vite middleware in dev; static `dist/` in production).
-- **Frontend State:** Local React `useState` in `src/App.tsx` + `LanguageContext.tsx` + browser `localStorage` (`medscribe_lite_encounters_v1` and `medscribe_lite_language_v1`).
-- **AI Call Path:** Browser `fetch('/api/medscribe/generate')` -> `server.ts` -> `@google/genai` (`gemini-3.6-flash`) -> JSON parsing -> React state -> deterministic `checkDrugInteractions()` merge.
-- **Fallback Path (`LEGACY`):** Explicit header toggle (`isOfflineMode`) or `catch` block in `App.tsx` invokes `generateOfflineSOAPNote()` directly in the browser.
+- **Runtime Topology:** Express API server (`server.ts` -> `server/app.ts`) serving both `/api/*` (`v1` REST API + compatibility bridge + legacy `/api/medscribe/generate`) and frontend (`Vite` middleware in dev; static `dist/` in production), plus stateless Python FastAPI inference (`inference/`).
+- **Frontend State:** Local React `useState` in `src/App.tsx` + `LanguageContext.tsx` + in-memory `apiClient` bearer token and active clinic state (`medscribe_lite_language_v1` UI locale only in `localStorage`; zero encounter PHI in `localStorage`).
+- **AI Call Path:** Browser `src/api/client.ts` (JSON + base64 audio / transcript / patient context) -> `server/routes/v1/*` (`pipeline.ts`, `compat.ts`, `encounters.ts`, `approvals.ts`, `exports.ts`) -> `server/adapters/pipelineOrchestrator.ts` / `@google/genai` -> `EvidenceSpan[]` + `SafetyAlert[]` + deterministic `checkDrugInteractions()`.
+- **Offline Fallback Path:** **Removed (`VERIFIED IMPLEMENTED`).** Failed network/API requests surface retryable error banners and preserve user input/audio without fabricating offline SOAP notes.
 
 ### Current vs. Proposed Architecture Matrix
 
-| Area | Current State (Verified) | Proposed State (`PROPOSED`) |
+| Area | Current State on `main` (Verified) | Target / Operational Hardening |
 |---|---|---|
-| **Frontend** | React 19 + TypeScript + Vite 6 + Tailwind v4 (`VERIFIED IMPLEMENTED`) | Preserve React + TypeScript + Vite stack; add auth, evidence UI, approval workflow |
-| **Backend** | Express 4 in `server.ts` with 2 routes (`VERIFIED IMPLEMENTED`) | Preserve Express as modular application API (routes, services, middleware, DB pool) |
-| **AI Generation** | Hardcoded `@google/genai` `gemini-3.6-flash` (`VERIFIED IMPLEMENTED`) | Provider-independent Model Adapter layer; benchmark Qwen2.5-1.5B QLoRA vs. Qwen3-4B-Instruct-2507 (with Gemini as optional/reference adapter) |
-| **ASR** | Browser Web Speech (`en-US`) + 25 MB base64 audio sent inline to Gemini (`VERIFIED IMPLEMENTED`) | Dedicated ASR adapter benchmarking `faster-whisper` (`small`, `large-v3-turbo`) and AI4Bharat IndicConformer |
-| **Language ID** | UI Spanish keyword regex (`languageDetector.ts`) (`VERIFIED IMPLEMENTED`); XLS-R notebook (`OWNER-REPORTED`, not in repo) | Optional only if real-audio evaluation justifies; do NOT make XLS-R a mandatory routing dependency |
-| **Clinical IE** | Implicit in Gemini JSON prompt or regex rules in `offlineLocalEngine.ts` (`VERIFIED IMPLEMENTED`) | Validate Drive XLM-R checkpoint or structured prompt/extractor behind IE adapter |
-| **Verification** | Prompt guardrails + 9-rule `drugInteractionChecker.ts` + self-reported `documentation_confidence` (`VERIFIED IMPLEMENTED`) | Independent claim-level faithfulness & evidence verification against transcript spans |
-| **Persistence** | Browser `localStorage` (`medscribe_lite_encounters_v1`) (`VERIFIED IMPLEMENTED`, `LEGACY`) | Server-side Neon PostgreSQL (`PROPOSED`) |
-| **Authentication** | None (`VERIFIED IMPLEMENTED`) | Secure token/session authentication (`PROPOSED`) |
-| **Roles (RBAC)** | None (`VERIFIED IMPLEMENTED`) | Configurable RBAC: Super Admin, Clinic Admin, Doctor, Receptionist, Patient (`PROPOSED`) |
-| **Deployment** | Local dev/Node server; no Vercel/Render/Neon config in repo (`VERIFIED IMPLEMENTED`) | Vercel (Frontend) + Render (Express API) + Neon (PostgreSQL) + separately selected inference host (`PROPOSED`) |
-| **Offline Mode** | `offlineLocalEngine.ts`, header toggle, automatic fallback (`VERIFIED IMPLEMENTED`, `LEGACY`) | Remove from target online-only product (`PROPOSED`) |
-| **Approval & Versioning** | None — immediate `"Verified"` badge & `"finalized"` save (`VERIFIED IMPLEMENTED` gap) | Draft -> Review -> Explicit Doctor Approval -> Immutable version + content hash (`PROPOSED`) |
+| **Frontend** | React 19 + TypeScript + Vite 6 + Tailwind v4 (`VERIFIED IMPLEMENTED` — auth/encounter history, Evidence tab, Doctor approval gate, editable billing, Task A5 integration hardening) | Complete remaining modal i18n coverage & live API smoke verification |
+| **Backend** | Modular Express 4 under `server/**` (`auth`, `patients`, `encounters`, `pipeline`, `approvals`, `exports`, `audit`, `compat.ts`) (`VERIFIED IMPLEMENTED`) | Align remaining `contracts/openapi.yaml` paths & multipart audio upload for `>9 MB` audio |
+| **AI Generation** | Pipeline orchestrator (`server/adapters/pipelineOrchestrator.ts`), `@google/genai` + Python FastAPI (`inference/**`) (`VERIFIED IMPLEMENTED` / `NOT_EVALUATED` live GPU) | Complete GPU benchmarks (Qwen3-4B / Qwen2.5-1.5B) & live provider E2E |
+| **ASR** | JSON base64 audio upload (`src/api/client.ts`), Web Speech (`en-US`), plus `ASRAdapter` (`faster-whisper` CT2 benchmarked on Colab CPU; `IndicConformer` blocked by `HF_TOKEN`) | Execute `indic-conformer-600m-multilingual` & `large-v3-turbo` on CUDA GPU with `HF_TOKEN` |
+| **Language ID** | Non-blocking flag-guarded heuristic LangID behind `DEC-05` (no blocking XLS-R gate) | Keep non-blocking; validate only if real clinical audio requires routing |
+| **Clinical IE** | `ClinicalIEAdapter` + deterministic normalization & safety rules (`20/20` adversarial safety suite) | Expand clinical NER validation via `medscribe.clinical_ner.v1` & `dataset_v2` |
+| **Verification** | Quote/span evidence gate (missing evidence = neutral `unknown`), secondary verifier adapter, & 9-rule `drugInteractionChecker.ts` (`VERIFIED BY TEST`) | Dual-clinician review on sampled `dataset_v2` records |
+| **Persistence** | `migrations/001..003` + `PgClinicalStore` + `MemoryClinicalStore` (`MemoryClinicalStore` tested; live Neon PostgreSQL `DATABASE_URL` unverified locally) | Provision Neon `DATABASE_URL` and run live `npm run db:migrate` + Postgres integration suite |
+| **Authentication** | JWT/bcrypt auth (`/api/v1/auth/{login,logout,me}`) + in-memory token in `apiClient` (`VERIFIED IMPLEMENTED`) | Verify cookie/refresh lifecycle in deployed Render/Vercel environment |
+| **Roles (RBAC)** | Clinic-scoped RBAC (`super_admin`, `clinic_admin`, `doctor`, `nurse`, `chw`) + doctor-only note approval (`VERIFIED IMPLEMENTED`) | Confirm audit-log role policy for `doctor` vs `clinic_admin` (`audit.ts`) |
+| **Deployment** | `render.yaml`, `.env.example`, `.github/workflows/ci.yml`, `npm run build` (`dist/index.html` + `dist/server.cjs`) (`VERIFIED IMPLEMENTED`) | Live Render + Neon + Vercel deployment verification |
+| **Offline Mode** | Deleted (`offlineLocalEngine.ts`, `languageDetector.ts` removed; online-only enforced) (`VERIFIED IMPLEMENTED`) | Keep permanently retired |
+| **Approval & Versioning** | `AI Draft` -> `in_review` -> Doctor Approve/Reject (`noteVersionId` + `contentHash`) + approved-only FHIR export (`VERIFIED IMPLEMENTED`) | Verify PostgreSQL immutability trigger execution against live Neon instance |
 
 ---
 
@@ -288,23 +287,23 @@ Full specification: **[docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)** (reconcil
 
 ---
 
-## 17. Database Strategy (`PROPOSED`)
+## 17. Database Strategy (`VERIFIED IMPLEMENTED` Schema; Live Neon Execution Pending `DATABASE_URL`)
 
 Full schema blueprint: **[docs/DATA_MODEL.md](docs/DATA_MODEL.md)**.
 
-- **Current (`LEGACY`):** Zero server database; encounters stored in browser `localStorage` (`medscribe_lite_encounters_v1`) as `EncounterRecord[]`.
-- **Target (`PROPOSED`):** **Neon PostgreSQL** (online-only; local SQLite rejected per online-only direction). Core proposed tables: `organizations`, `clinics`, `users`, `patients`, `encounters`, `audio_assets`, `transcripts`, `soap_note_versions`, `clinical_evidence_spans`, `safety_alerts`, `billing_suggestions`, `audit_logs`, `model_runs`.
+- **Implemented DDL & Store (`VERIFIED IMPLEMENTED`):** PostgreSQL schema defined in `migrations/001_initial_schema.sql`, `migrations/002_immutability_and_constraints.sql`, and `migrations/003_auth_password_nullable.sql` with `PgClinicalStore` (`server/db/`) and `MemoryClinicalStore` parity for deterministic Vitest tests. Browser `localStorage` encounter PHI has been removed.
+- **Verification Boundary:** `npm run db:check` validates all 3 SQL migration files, and `MemoryClinicalStore` passes automated tests; **live Neon PostgreSQL execution (`DATABASE_URL` + `npm run db:migrate`) has NOT yet been run in CI or locally**.
 
 ---
 
-## 18. API Strategy (`VERIFIED IMPLEMENTED` vs `PROPOSED`)
+## 18. API Strategy (`VERIFIED IMPLEMENTED`)
 
-Full contracts: **[docs/API_CONTRACTS.md](docs/API_CONTRACTS.md)**.
+Full contracts: **[docs/API_CONTRACTS.md](docs/API_CONTRACTS.md)** and `contracts/openapi.yaml`.
 
-- **Current (`VERIFIED IMPLEMENTED`):**
-  - `GET /api/health`
-  - `POST /api/medscribe/generate` (`{ patientInfo, transcript, audioBase64, audioMimeType }` -> `SOAPNote` JSON)
-- **Target (`PROPOSED`):** Versioned REST API (`/api/v1/...`) covering auth, clinic/user management, patient & encounter CRUD, audio upload URLs, ASR & clinical generation jobs, draft editing, explicit approval/versioning, audit log queries, and FHIR R4 export of approved versions.
+- **Implemented Endpoints (`VERIFIED IMPLEMENTED`):**
+  - Legacy preserved: `GET /api/health`, `POST /api/medscribe/generate`.
+  - Versioned REST API (`/api/v1/*` + `server/routes/v1/compat.ts`): auth (`/auth/{login,logout,me}`), clinics/patients (`/clinics/:clinicId/patients`, `/patients/:patientId`), encounters (`/encounters`, `/clinics/:clinicId/encounters`, `/encounters/:id`), pipeline (`/audio/transcribe`, `/ie/extract`, `/verify`, `/soap/draft`, `/encounters/:id/{transcribe,extract,verify,generate-draft}`), approvals (`/encounters/:id/{draft,versions,approve,reject}`), FHIR export (`/encounters/:id/versions/:versionId/fhir`, `/versions/latest/fhir`), and audit logs (`/clinics/:clinicId/audit-logs`).
+  - Minor OpenAPI drift between `contracts/openapi.yaml` and `compat.ts`/`approvals.ts` is documented in Task A5 handoff notes for Member B.
 
 ---
 
@@ -312,8 +311,8 @@ Full contracts: **[docs/API_CONTRACTS.md](docs/API_CONTRACTS.md)**.
 
 Full analysis: **[docs/SECURITY_AND_CLINICAL_SAFETY.md](docs/SECURITY_AND_CLINICAL_SAFETY.md)** & [SECURITY.md](SECURITY.md).
 
-- **Verified Current Controls:** `GEMINI_API_KEY` server-only in `server.ts`; `<patient_demographics>` / `<clinical_transcript>` prompt delimiters; synthetic data disclaimer in `SECURITY.md`.
-- **Verified Current Gaps:** `server.ts` returns `err?.message` in HTTP 500 `details`; no auth/RBAC; no rate limiting; no input validation library (e.g., Zod); no encryption at rest for browser `localStorage`; `PrintPrescriptionModal` uses `Math.random()` for `Rx #`; `dotenv` is not loaded in `server.ts`.
+- **Verified Current Controls:** `GEMINI_API_KEY` server-only; `<patient_demographics>` / `<clinical_transcript>` prompt delimiters; Zod request validation + sanitized HTTP error responses (500 internal details suppressed in production/API client); JWT/bcrypt auth + clinic RBAC + doctor-only approval gate (`noteVersionId` + `contentHash`); approved-only FHIR export gate (`409 NOT_APPROVED` + modal lock); synthetic data disclaimer in `SECURITY.md`.
+- **Remaining Security & Hardening Items:** Live Neon PostgreSQL TLS/migration verification pending `DATABASE_URL`; audio base64 JSON payload limit (`audioJsonLimit = 12mb` default vs UI `25 MB` upload limit); `GET /api/v1/clinics/:clinicId/audit-logs` role check (`clinic_admin`/`super_admin` vs `doctor`); `PrintPrescriptionModal` display Rx numbering; rate-limiting & deployment secret hardening on Render.
 - **Compliance Posture:** HIPAA, GDPR, and Indian healthcare regulations (e.g., DPDP Act / ABDM / DISHA considerations) require formal legal, BAA, and security architecture assessment — **none are achieved automatically today**.
 
 ---
@@ -332,7 +331,7 @@ Full analysis: **[docs/SECURITY_AND_CLINICAL_SAFETY.md](docs/SECURITY_AND_CLINIC
 
 Full plan: **[docs/DEPLOYMENT_PLAN.md](docs/DEPLOYMENT_PLAN.md)**.
 
-- **Current:** Local execution only (`npm run dev` -> `tsx server.ts`; `npm run build && npm start` -> `node dist/server.cjs`). No deployment manifests exist in the repo.
+- **Current (`VERIFIED IMPLEMENTED`):** Local execution (`npm run dev`, `npm run build && npm start`), `.github/workflows/ci.yml`, and `render.yaml` Blueprint exist in repo; live Render/Vercel/Neon deployment is unverified locally.
 - **Proposed Topology:**
   - **Frontend:** Vercel (Vite static build).
   - **Application API:** Render (Express API).
@@ -341,31 +340,23 @@ Full plan: **[docs/DEPLOYMENT_PLAN.md](docs/DEPLOYMENT_PLAN.md)**.
 
 ---
 
-## 22. Current Limitations (`VERIFIED IMPLEMENTED`)
+## 22. Current Remaining Limitations & Blockers (`VERIFIED` on `main`)
 
-1. No user authentication, session management, or RBAC.
-2. No server-side database or cross-device persistence (`localStorage` only).
-3. No doctor approval workflow; `"Verified"` and `"Physician Approved"` labels appear on unreviewed AI output.
-4. No claim-level transcript quotes/spans or faithfulness verification.
-5. Offline local engine (`offlineLocalEngine.ts`) only matches 4 hardcoded condition branches via English keyword checks.
-6. Web Speech dictation hardcoded to `en-US`; audio upload sends up to 25 MB base64 inside a 50 MB JSON body directly to Gemini.
-7. `BillingCodingPanel.tsx` is read-only and lacks `"Verify before billing"`.
-8. `AssessmentSection.tsx` cannot inline-edit `differential_diagnoses`; `PlanSection.tsx` cannot inline-edit `diagnostic_tests_ordered` or `rx.duration`.
-9. `fhirConverter.ts` outputs `for undefined.` when `rx.duration` is omitted by Gemini (`server.ts` prompt schema omits `duration`), and hardcodes `Composition.status = 'final'`.
-10. `LandingPage.tsx` Request Access form does not call any backend endpoint.
-11. Zero backend route integration tests (`server.ts` has no automated tests in `src/__tests__/`).
-12. Colab notebooks and trained model weights are absent from the checked-out GitHub repository.
+1. **Unverified Live PostgreSQL Persistence:** `PgClinicalStore` and `migrations/001..003` pass static checks (`npm run db:check`), but live Neon PostgreSQL execution (`DATABASE_URL`) has not been executed in this environment (automated tests use `MemoryClinicalStore` or mocks).
+2. **Audio Size / Multipart Mismatch:** UI allows audio uploads up to `25 MB` (`~33 MB` base64), whereas `server/app.ts` `audioJsonLimit` defaults to `12mb` and does not yet mount multipart file uploads.
+3. **Unverified GPU / Gated Benchmarks:** `ai4bharat/indic-conformer-600m-multilingual`, `whisper-large-v3-turbo`, and Qwen fine-tuning benchmarks await CUDA GPU + `HF_TOKEN`; Colab `vaidhya_asr` CPU evaluation improved dosage extraction (`22/26`) but regressed vitals (`5/25`).
+4. **OpenAPI Spec Drift:** Several routes implemented in `server/routes/v1/compat.ts` and `approvals.ts` (e.g., `/api/v1/audio/transcribe`, `/api/v1/ie/extract`, `/api/v1/verify`, `/api/v1/soap/draft`, `POST /encounters/:id/versions`, `/encounters/:id/reject`) need synchronization in `contracts/openapi.yaml`.
+5. **Clinician & Live E2E Validation:** Dual-clinician review on sampled `dataset_v2` records and live server+browser E2E with real `GEMINI_API_KEY` + Neon DB remain pending.
+6. **Residual UI/Form Polish:** Partial i18n coverage (`en.ts`/`es.ts` keys in modals/landing) and `PatientInfo` `sex`/`gender`/`encounterType` cleanup remain low-priority debt.
 
 ---
 
-## 23. Technical Debt (`VERIFIED IMPLEMENTED`)
+## 23. Technical Debt (`VERIFIED` on `main`)
 
-1. **Documentation & Brand Drift:** `prd.md`, `architecture.md`, `README.md`, `todo.md`, and `memory.md` contain contradictions with actual code (pricing `$` vs `₹`, 5 vs 6 scenarios, pre-refactor line counts in `architecture.md`, residual `Gemini 3.6` / `Bento` / `aistudio-build` strings).
-2. **`server.ts` Configuration Debt:** Hardcoded `PORT = 3000`, `dotenv` imported nowhere, `model: 'gemini-3.6-flash'` hardcoded, inline `systemInstruction` string, `err?.message` leaked in 500 response, no request schema validation.
-3. **Partial i18n Coverage:** Only 4 components (`Header`, `PatientForm`, `TranscriptInput`, `SOAPNoteHeader`) consume `useTranslation()`, even though `en.ts` and `es.ts` define keys for `safetyPanel`, `billingPanel`, `modals`, `landing`, `banner`, `emptyState`, `footer`.
-4. **Dark/Light Surface Inconsistency:** `PlanSection` and 3 modals use dark `slate-900` cards while the rest of the workstation is light `slate-50`/`white`.
-5. **Type-Shape Drift in `src/types.ts`:** `PatientInfo` defines both `sex` and `gender`, and `encounterType` is in `types.ts` and `sampleScenarios.ts` but absent from `PatientForm.tsx`.
-6. **Legacy Offline Footprint:** `isOfflineMode`, `offlineLocalEngine.ts`, and silent catch-fallback in `App.tsx` conflict with the online-only product direction.
+1. **Documentation Drift Remediation:** Ongoing reconciliation across legacy root governance docs (`prd.md`, `architecture.md`, `todo.md`) vs canonical `PROJECT_BRAIN.md` & `docs/*`.
+2. **Backend Route & Contract Sync (Member B Handoff):** Align `contracts/openapi.yaml` paths, multipart/size limits for large audio files, `/encounters/:id/transcribe` `TranscriptComparison` fields, optional `patientInfo` server hydration on `/encounters/:id/verify`, and `audit-logs` role scope (`doctor` vs `clinic_admin`).
+3. **Partial i18n Coverage:** Primary workstation components consume `useTranslation()`, while secondary modals and landing sections retain English defaults.
+4. **Type-Shape Cleanup in `src/types.ts`:** `PatientInfo` retains backward-compatible `sex`/`gender` and optional `encounterType` aliases mapped by `server/routes/v1/patients.ts`.
 
 ---
 
@@ -426,9 +417,15 @@ MedScribeAI/
 ├── SECURITY.md                   # Security policy & dated review findings
 ├── CHANGELOG.md                  # Historical v1.0.0 changelog
 ├── package.json                  # Dependencies & npm scripts
-├── .env.example                  # Documented env vars (GEMINI_API_KEY, APP_URL)
+├── .env.example                  # Documented env vars (GEMINI_API_KEY, DATABASE_URL, JWT_SECRET, etc.)
 ├── .github/workflows/ci.yml      # GitHub Actions CI (lint, test, build)
-├── server.ts                     # Express backend & Gemini API bridge
+├── render.yaml                   # Render deployment Blueprint
+├── server.ts                     # Express entrypoint (mounts server/app.ts)
+├── server/                       # Modular backend platform (auth, encounters, pipeline, approvals, exports, compat.ts)
+├── migrations/                   # PostgreSQL migrations 001..003 (immutability triggers & schema)
+├── contracts/openapi.yaml        # OpenAPI 3.1.0 specification
+├── inference/                    # Stateless Python FastAPI inference service + tests
+├── models/                       # Model registry & adapter manifests
 ├── docs/                         # Detailed supporting architecture & product docs
 │   ├── PRD.md
 │   ├── ARCHITECTURE.md
@@ -443,16 +440,17 @@ MedScribeAI/
 │   └── DECISIONS_AND_OPEN_QUESTIONS.md
 ├── src/
 │   ├── App.tsx                   # Root SPA state & workstation/landing router
+│   ├── api/client.ts             # Hardened REST client (JSON base64 audio, auth, encounters, approvals, FHIR)
 │   ├── types.ts                  # Shared TypeScript domain interfaces
 │   ├── index.css                 # Tailwind v4 @theme tokens & component classes
-│   ├── components/               # Top-level UI panels, LandingPage & modals
-│   │   └── soap-note/            # Modular SOAP sections, confidence badge & FHIR modal
+│   ├── components/               # Top-level UI panels, LandingPage, EvidenceTab & modals
+│   │   └── soap-note/            # Modular SOAP sections, confidence badge & approved-gated FHIR modal
 │   ├── data/                     # Curated drug interaction rules & 6 sample scenarios
 │   ├── i18n/                     # EN/ES translation context & locale dictionaries
 │   ├── utils/                    # Drug interaction checker & HL7 FHIR R4 converter (offline/langDetector deleted in A1)
-│   └── __tests__/                # 6 Vitest suites on A4.3 baseline (41 tests); 7 suites on backend/frontend worktrees
+│   └── __tests__/                # Frontend unit & A5 API integration Vitest suites
 ├── evaluation/                   # Python ASR benchmark, A4.3 audit, dataset_v2, NER v1 schema & pytest suites
-├── notebooks/                    # Reproducible Colab notebooks (02a, 02b on baseline; 03-06 on work/* branches)
+├── notebooks/                    # Reproducible Colab notebooks (02a–06)
 └── [Historical Governance Docs]  # prd.md, architecture.md, design.md, ui-dna.md,
                                   # project-context.md, rules.md, phases.md,
                                   # dependency-lockbase.md, system-instructions.md,
@@ -463,18 +461,19 @@ MedScribeAI/
 
 ## 28. Verified Commands
 
-Executed and verified on 2026-12-03 (`VERIFIED BY TEST`):
+Executed and verified on consolidated `main` (2026-12-04, `VERIFIED BY TEST` — note: backend/frontend tests use `MemoryClinicalStore` and mocked `fetch`; live Neon `DATABASE_URL` and GPU runs remain unverified locally):
 
-| Command | Underlying Script | Result |
+| Command | Underlying Script | Scope & Verification Boundary |
 |---|---|---|
-| `npm run lint` | `tsc --noEmit` | Passed (0 TypeScript errors) |
-| `npm test` | `vitest run` | Passed (Baseline `6` files / `41` tests; `work/backend-clinical-platform` `43/43`; `work/frontend-clinical-workflow` `47/47`) |
-| `python -m pytest evaluation/tests` | `pytest` (Python 3.14) | Passed (Baseline `17/17`; `work/asr-model-research` `21/21`; `work/clinical-ie-verifier` `21/21` + `20/20` safety suite; `work/dataset-and-research` `20/20`) |
-| `npm run build` | `vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs` | Passed (`dist/index.html`, `dist/assets/*`, `dist/server.cjs`) |
+| `npm run lint` | `tsc --noEmit` | TypeScript compilation across frontend & backend |
+| `npm run db:check` | `tsx server/db/migrate.ts --check` | Static SQL check for `migrations/001..003` (live Postgres not executed) |
+| `npm test` | `vitest run` | All frontend + backend suites (`MemoryClinicalStore` / mocked `fetch`) |
+| `python -m pytest evaluation/tests inference/tests -v` | `pytest` | Python evaluation & stateless FastAPI inference unit suites |
+| `npm run build` | `vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs` | Frontend Vite bundle (`dist/`) + backend Node bundle (`dist/server.cjs`) |
 
 Runtime commands (documented in `package.json`, not kept running as daemon during audit):
-- `npm run dev` -> `tsx server.ts` (starts Express + Vite middleware on port `3000`)
-- `npm start` -> `node dist/server.cjs` (requires `NODE_ENV=production` to serve `dist/` static files; otherwise `server.ts` attempts to create a Vite dev server!)
+- `npm run dev` -> `tsx server.ts` (starts Express + Vite middleware; reads `process.env.PORT || 3000`)
+- `npm start` -> `node dist/server.cjs` (requires `NODE_ENV=production` to serve `dist/` static files)
 
 ---
 

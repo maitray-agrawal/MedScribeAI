@@ -120,7 +120,7 @@ export default function App() {
     setLastAudioSubmission(undefined);
   };
 
-  // Transcribe audio via online ASR service
+  // Transcribe audio via online ASR service (always sends JSON + base64)
   const handleTranscribeAudioFile = async (payload: { file?: File; base64: string; mimeType: string }) => {
     setIsTranscribing(true);
     setErrorMessage(null);
@@ -128,16 +128,18 @@ export default function App() {
       const result = await apiClient.transcribeAudio({
         encounterId: activeEncounterId,
         file: payload.file,
-        audioBase64: payload.file ? undefined : payload.base64,
+        audioBase64: payload.base64,
         audioMimeType: payload.mimeType,
       });
       setAsrComparison(result);
       if (result.rawText) {
         setTranscript(result.rawText);
       }
-    } catch {
+    } catch (err) {
       setErrorMessage(
-        'Unable to transcribe audio via the online ASR service. Please check your connection and try again.'
+        err instanceof ApiError
+          ? err.message
+          : 'Unable to transcribe audio via the online ASR service. Please check your connection and try again.'
       );
     } finally {
       setIsTranscribing(false);
@@ -178,10 +180,14 @@ export default function App() {
           soapElem.scrollIntoView({ behavior: 'smooth' });
         }
       }, 150);
-    } catch {
-      setErrorMessage(
-        'Unable to generate SOAP draft from the online clinical service. Your transcript and patient details have been preserved—please check your connection and try again.'
-      );
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403 || err.status === 409 || err.status === 422)) {
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage(
+          'Unable to generate SOAP draft from the online clinical service. Your transcript and patient details have been preserved—please check your connection and try again.'
+        );
+      }
     } finally {
       setIsGenerating(false);
     }
@@ -198,12 +204,16 @@ export default function App() {
 
       if (!targetEncounterId) {
         savedRecord = await apiClient.createEncounter({
+          patientId: patientInfo.id,
           patientInfo,
           transcript,
           encounterType: patientInfo.encounterType,
         });
         targetEncounterId = savedRecord.id;
         setActiveEncounterId(targetEncounterId);
+        if (savedRecord.patientId && savedRecord.patientId !== patientInfo.id) {
+          setPatientInfo((prev) => ({ ...prev, id: savedRecord.patientId }));
+        }
       }
 
       const savedVersion = await apiClient.saveVersion(targetEncounterId, {
@@ -219,6 +229,7 @@ export default function App() {
         workflow_status: savedVersion.status || workflowStatus,
         version: savedVersion.version ?? soapNote.version ?? 1,
         version_id: savedVersion.versionId,
+        content_hash: savedVersion.hash ?? soapNote.content_hash,
       };
       setSoapNote(updatedNote);
 
@@ -229,12 +240,14 @@ export default function App() {
         transcript,
         soapNote: updatedNote,
         status: updatedNote.workflow_status || 'draft',
+        versionId: updatedNote.version_id,
+        contentHash: updatedNote.content_hash,
       };
       setEncounters((prev) => [recordToAdd, ...prev.filter((e) => e.id !== recordToAdd.id)]);
       setStatusNotice('Encounter version saved to server.');
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        setErrorMessage('Sign in to save encounters to the server repository.');
+      if (err instanceof ApiError) {
+        setErrorMessage(err.message);
         return;
       }
       setErrorMessage('Unable to sync encounter to the server right now. Draft remains open on screen.');
@@ -250,18 +263,37 @@ export default function App() {
 
   const handleApproveNote = async () => {
     if (!soapNote) return;
-    if (userRole !== 'doctor' && userRole !== 'admin') {
-      setErrorMessage('Only a clinician (doctor or admin) can approve an encounter.');
+    if (userRole !== 'doctor') {
+      setErrorMessage('Only a licensed doctor can approve a clinical note.');
       return;
     }
 
     if (activeEncounterId) {
+      if (!soapNote.version_id || !soapNote.content_hash) {
+        setErrorMessage('Save the encounter draft to the server before recording doctor approval.');
+        return;
+      }
       try {
-        await apiClient.approveEncounter(activeEncounterId, {
-          versionId: soapNote.version_id,
+        const approvedVersion = await apiClient.approveEncounter(activeEncounterId, {
+          noteVersionId: soapNote.version_id,
+          contentHash: soapNote.content_hash,
         });
-      } catch {
-        setErrorMessage('Failed to record server approval. Check clinician credentials.');
+        setWorkflowStatus('approved');
+        setSoapNote({
+          ...soapNote,
+          workflow_status: 'approved',
+          version: approvedVersion.version ?? soapNote.version,
+          version_id: approvedVersion.versionId || soapNote.version_id,
+          content_hash: approvedVersion.hash || soapNote.content_hash,
+        });
+        setStatusNotice('Clinical note approved and locked as finalized version.');
+        return;
+      } catch (err) {
+        setErrorMessage(
+          err instanceof ApiError
+            ? err.message
+            : 'Failed to record server approval. Check clinician credentials.'
+        );
         return;
       }
     }
@@ -273,19 +305,28 @@ export default function App() {
 
   const handleRejectNote = async () => {
     if (!soapNote) return;
-    if (userRole !== 'doctor' && userRole !== 'admin') {
-      setErrorMessage('Only a clinician (doctor or admin) can return an encounter for correction.');
+    if (userRole !== 'doctor') {
+      setErrorMessage('Only a licensed doctor can return an encounter for correction.');
       return;
     }
 
     if (activeEncounterId) {
+      if (!soapNote.version_id || !soapNote.content_hash) {
+        setErrorMessage('Save the encounter draft to the server before returning it for correction.');
+        return;
+      }
       try {
         await apiClient.rejectEncounter(activeEncounterId, {
           reason: 'Returned by reviewing clinician for transcript/claim correction.',
-          versionId: soapNote.version_id,
+          noteVersionId: soapNote.version_id,
+          contentHash: soapNote.content_hash,
         });
-      } catch {
-        setErrorMessage('Failed to record return for correction on server.');
+      } catch (err) {
+        setErrorMessage(
+          err instanceof ApiError
+            ? err.message
+            : 'Failed to record return for correction on server.'
+        );
         return;
       }
     }
@@ -293,6 +334,15 @@ export default function App() {
     setWorkflowStatus('rejected');
     setSoapNote({ ...soapNote, workflow_status: 'rejected' });
     setStatusNotice('Encounter returned for correction.');
+  };
+
+  const handleOpenFHIR = () => {
+    if (!soapNote) return;
+    if (workflowStatus !== 'approved' && soapNote.workflow_status !== 'approved') {
+      setErrorMessage('FHIR R4 export is blocked until a licensed doctor explicitly approves this note version.');
+      return;
+    }
+    setActiveModal('fhir');
   };
 
   // Load an existing encounter from server history
@@ -479,7 +529,7 @@ export default function App() {
               userRole={userRole}
               onUpdateSOAP={(updated) => setSoapNote(updated)}
               onOpenPrintPrescription={() => setActiveModal('print')}
-              onOpenFHIR={() => setActiveModal('fhir')}
+              onOpenFHIR={handleOpenFHIR}
               onSaveEncounter={handleSaveEncounter}
               onSubmitForReview={handleSubmitForReview}
               onApproveNote={handleApproveNote}
@@ -535,6 +585,7 @@ export default function App() {
             key="fhir-modal"
             patientInfo={patientInfo}
             soapNote={soapNote}
+            encounterId={activeEncounterId}
             onClose={() => setActiveModal(null)}
           />
         )}

@@ -44,7 +44,7 @@ export class SoapDraftingService {
 
     if (useQwen) {
       if (!this.config.inferenceBaseUrl) {
-        throw new HttpError(503, 'Qwen inference endpoint is not configured', 'INFERENCE_UNCONFIGURED');
+        throw new HttpError(503, 'Qwen inference endpoint is not configured', 'MODEL_UNAVAILABLE');
       }
       result = await this.qwenAdapter.generateDraft({
         patientContext: input.patientContext,
@@ -57,7 +57,7 @@ export class SoapDraftingService {
         throw new HttpError(
           503,
           'No SOAP generation provider is configured (set GEMINI_API_KEY or INFERENCE_BASE_URL)',
-          'SOAP_PROVIDER_UNCONFIGURED'
+          'MODEL_UNAVAILABLE'
         );
       }
       result = await this.geminiAdapter.generateDraft({

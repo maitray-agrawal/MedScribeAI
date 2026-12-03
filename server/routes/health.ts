@@ -5,15 +5,20 @@ import { ClinicalStore } from '../db/store';
 export function createHealthRouter(config: ServerConfig, store: ClinicalStore): Router {
   const router = Router();
 
-  // Preserved legacy shape until Developer A migrates frontend
+  // Preserved legacy shape enhanced with version field
   router.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', app: 'MedScribe Lite' });
+    res.json({
+      status: 'ok',
+      app: 'MedScribe Lite',
+      version: config.appVersion,
+    });
   });
 
   router.get('/api/v1/health', (_req, res) => {
     res.json({
       status: 'ok',
       service: 'medscribe-api',
+      version: config.appVersion,
       timestamp: new Date().toISOString(),
     });
   });

@@ -21,6 +21,7 @@ import {
   createRateLimiter,
   sanitizedErrorHandler,
   securityHeaders,
+  structuredRequestLogger,
 } from './middleware/security';
 import { createHealthRouter } from './routes/health';
 import { createLegacyMedscribeRouter } from './routes/legacyMedscribe';
@@ -111,14 +112,22 @@ export function createApp(overrides: AppOverrides = {}): {
   const app = express();
   app.disable('x-powered-by');
   app.use(attachRequestId);
+  app.use(structuredRequestLogger);
   app.use(securityHeaders);
   app.use(corsAllowlist(config));
   app.use(createRateLimiter(config.rateLimitMax, config.rateLimitWindowMs));
-  app.use(express.json({ limit: '50mb' }));
+
+  // Audio-capable endpoints use stricter bounded audioJsonLimit (default 12mb, down from 50mb)
+  const audioJsonParser = express.json({ limit: config.audioJsonLimit });
+  app.use('/api/medscribe/generate', audioJsonParser);
+  app.use('/api/v1/encounters/:encounterId/transcribe', audioJsonParser);
+
+  // All other JSON endpoints use strict compact limit (default 1mb)
+  app.use(express.json({ limit: config.jsonBodyLimit }));
 
   // Public health & backward-compatible legacy endpoint
   app.use(createHealthRouter(config, store));
-  app.use(createLegacyMedscribeRouter(geminiAdapter));
+  app.use(createLegacyMedscribeRouter(geminiAdapter, config));
 
   // Versioned /api/v1 clinical platform endpoints
   app.use(createAuthRouter(authService, authMw));
@@ -131,8 +140,12 @@ export function createApp(overrides: AppOverrides = {}): {
   app.use(createAuditRouter(auditService, authMw));
 
   // JSON 404 for unknown /api/* routes (before any SPA static fallback)
-  app.use('/api', (_req, res) => {
-    res.status(404).json({ error: 'API route not found', code: 'NOT_FOUND' });
+  app.use('/api', (req, res) => {
+    res.status(404).json({
+      error: 'API route not found',
+      code: 'VALIDATION_ERROR',
+      requestId: (req as { requestId?: string }).requestId,
+    });
   });
 
   app.use(sanitizedErrorHandler);

@@ -1,4 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
+import { ZodError } from 'zod';
+import { HttpError } from '../middleware/security';
 import { SOAPNotePayload, SOAPNoteSchema } from '../types/clinical';
 import { PatientContextInput, SOAPGeneratorAdapter } from './types';
 
@@ -113,6 +115,32 @@ export function cleanJsonFence(raw: string): string {
   return cleaned;
 }
 
+export function parseAndValidateSoapJson(rawText: string): SOAPNotePayload {
+  let parsedRaw: unknown;
+  try {
+    parsedRaw = JSON.parse(cleanJsonFence(rawText || ''));
+  } catch {
+    throw new HttpError(
+      502,
+      'AI model returned invalid JSON output.',
+      'MODEL_UNAVAILABLE'
+    );
+  }
+
+  try {
+    return SOAPNoteSchema.parse(parsedRaw);
+  } catch (err) {
+    if (err instanceof ZodError) {
+      throw new HttpError(
+        502,
+        'AI model output failed clinical schema validation.',
+        'MODEL_UNAVAILABLE'
+      );
+    }
+    throw err;
+  }
+}
+
 export class GeminiSOAPGeneratorAdapter implements SOAPGeneratorAdapter {
   private client: GoogleGenAI | null = null;
   private readonly apiKey: string;
@@ -130,7 +158,7 @@ export class GeminiSOAPGeneratorAdapter implements SOAPGeneratorAdapter {
   private getClient(): GoogleGenAI {
     if (!this.client) {
       if (!this.apiKey) {
-        throw new Error('GEMINI_API_KEY is not configured');
+        throw new HttpError(503, 'AI model provider is not configured.', 'MODEL_UNAVAILABLE');
       }
       this.client = new GoogleGenAI({ apiKey: this.apiKey });
     }
@@ -167,18 +195,23 @@ export class GeminiSOAPGeneratorAdapter implements SOAPGeneratorAdapter {
       contents.push({ text: promptText });
     }
 
-    const response = await ai.models.generateContent({
-      model: this.modelId,
-      contents: contents as never,
-      config: {
-        systemInstruction: SOAP_SYSTEM_INSTRUCTION,
-        responseMimeType: 'application/json',
-        temperature: 0.1,
-      },
-    });
+    let responseText = '';
+    try {
+      const response = await ai.models.generateContent({
+        model: this.modelId,
+        contents: contents as never,
+        config: {
+          systemInstruction: SOAP_SYSTEM_INSTRUCTION,
+          responseMimeType: 'application/json',
+          temperature: 0.1,
+        },
+      });
+      responseText = response.text || '';
+    } catch {
+      throw new HttpError(503, 'Clinical AI model is currently unavailable.', 'MODEL_UNAVAILABLE');
+    }
 
-    const parsedRaw = JSON.parse(cleanJsonFence(response.text || ''));
-    const validated = SOAPNoteSchema.parse(parsedRaw);
+    const validated = parseAndValidateSoapJson(responseText);
 
     return {
       soapNote: validated,

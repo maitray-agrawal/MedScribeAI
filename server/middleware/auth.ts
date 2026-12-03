@@ -23,15 +23,15 @@ export function createAuthMiddleware(config: ServerConfig, store: ClinicalStore)
       const token = header.slice(7).trim();
       const claims = verifySessionToken(token, config.authSecret);
       if (!claims) {
-        throw new HttpError(401, 'Invalid or expired token', 'INVALID_TOKEN');
+        throw new HttpError(401, 'Invalid or expired token', 'UNAUTHORIZED');
       }
       const revoked = await store.isTokenRevoked(claims.jti);
       if (revoked) {
-        throw new HttpError(401, 'Token has been revoked', 'TOKEN_REVOKED');
+        throw new HttpError(401, 'Token has been revoked', 'UNAUTHORIZED');
       }
       const user = await store.findUserById(claims.sub);
       if (!user || !user.isActive) {
-        throw new HttpError(401, 'User account is inactive or missing', 'USER_INACTIVE');
+        throw new HttpError(401, 'User account is inactive or missing', 'UNAUTHORIZED');
       }
       req.auth = claims;
       next();
@@ -61,7 +61,7 @@ export function createAuthMiddleware(config: ServerConfig, store: ClinicalStore)
     }
     if (req.auth.role === 'super_admin') return;
     if (req.auth.clinicId !== targetClinicId) {
-      throw new HttpError(403, 'Cross-clinic access is forbidden', 'TENANT_FORBIDDEN');
+      throw new HttpError(403, 'Cross-clinic access is forbidden', 'FORBIDDEN');
     }
   };
 

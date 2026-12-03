@@ -46,12 +46,12 @@ describe('Approvals Bound to Version+Hash, Immutability, Approved-Only FHIR Expo
     expect(v1.versionNumber).toBe(1);
     expect(v1.status).toBe('draft');
 
-    // 2. FHIR export on unapproved draft MUST fail (409)
+    // 2. FHIR export on unapproved draft MUST fail (409 NOT_APPROVED)
     const draftExport = await request(app)
       .get(`/api/v1/encounters/${encounter.body.id}/versions/${v1.id}/fhir`)
       .set('Authorization', `Bearer ${docToken}`);
     expect(draftExport.status).toBe(409);
-    expect(draftExport.body.code).toBe('APPROVAL_REQUIRED_FOR_EXPORT');
+    expect(draftExport.body.code).toBe('NOT_APPROVED');
 
     // 3. Non-doctor (receptionist) CANNOT approve
     const recApprove = await request(app)
@@ -60,13 +60,13 @@ describe('Approvals Bound to Version+Hash, Immutability, Approved-Only FHIR Expo
       .send({ noteVersionId: v1.id, contentHash: v1.contentSha256 });
     expect(recApprove.status).toBe(403);
 
-    // 4. Doctor approval with wrong hash MUST fail (409)
+    // 4. Doctor approval with wrong hash MUST fail (409 STALE_VERSION)
     const badHashApprove = await request(app)
       .post(`/api/v1/encounters/${encounter.body.id}/approve`)
       .set('Authorization', `Bearer ${docToken}`)
       .send({ noteVersionId: v1.id, contentHash: '0'.repeat(64) });
     expect(badHashApprove.status).toBe(409);
-    expect(badHashApprove.body.code).toBe('CONTENT_HASH_MISMATCH');
+    expect(badHashApprove.body.code).toBe('STALE_VERSION');
 
     // 5. Doctor approves v1 with exact versionId + contentHash
     const approved = await request(app)

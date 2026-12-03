@@ -5,6 +5,7 @@ dotenv.config({ quiet: true });
 export interface ServerConfig {
   port: number;
   nodeEnv: string;
+  appVersion: string;
   databaseUrl: string | undefined;
   authSecret: string;
   geminiApiKey: string;
@@ -16,6 +17,9 @@ export interface ServerConfig {
   enableLangId: boolean;
   enableTranscriptPostprocessing: boolean;
   serveFrontend: boolean;
+  jsonBodyLimit: string;
+  audioJsonLimit: string;
+  maxAudioBytes: number;
   rateLimitMax: number;
   rateLimitWindowMs: number;
   audioUploadBaseUrl: string;
@@ -47,6 +51,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
   return {
     port,
     nodeEnv,
+    appVersion: env.APP_VERSION?.trim() || '1.0.0',
     databaseUrl: env.DATABASE_URL?.trim() || undefined,
     authSecret,
     geminiApiKey: env.GEMINI_API_KEY?.trim() || '',
@@ -60,6 +65,9 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     // Transcript postprocessing is disabled by default
     enableTranscriptPostprocessing: parseBool(env.ENABLE_TRANSCRIPT_POSTPROCESSING, false),
     serveFrontend: parseBool(env.SERVE_FRONTEND, true),
+    jsonBodyLimit: env.JSON_BODY_LIMIT?.trim() || '1mb',
+    audioJsonLimit: env.AUDIO_JSON_LIMIT?.trim() || '12mb',
+    maxAudioBytes: Number.parseInt(env.MAX_AUDIO_BYTES || String(10 * 1024 * 1024), 10) || 10 * 1024 * 1024,
     rateLimitMax: Number.parseInt(env.RATE_LIMIT_MAX || '120', 10) || 120,
     rateLimitWindowMs: Number.parseInt(env.RATE_LIMIT_WINDOW_MS || '60000', 10) || 60000,
     audioUploadBaseUrl: env.AUDIO_UPLOAD_BASE_URL?.trim() || 'https://storage.medscribe.invalid/upload',

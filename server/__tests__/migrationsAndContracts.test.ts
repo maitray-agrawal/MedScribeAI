@@ -13,9 +13,18 @@ describe('Migrations, OpenAPI Contract, Model Registry & Render Deployment Confi
     expect(report.missingTriggers).toEqual([]);
   });
 
-  it('verifies contracts/openapi.yaml documents legacy and v1 endpoints', () => {
+  it('verifies contracts/openapi.yaml documents ClinicalFact, NoteVersion, standard error codes, and endpoints', () => {
     const openapi = fs.readFileSync(path.join(process.cwd(), 'contracts', 'openapi.yaml'), 'utf8');
-    const requiredPaths = [
+    const requiredItems = [
+      'ClinicalFact:',
+      'NoteVersion:',
+      'NOT_APPROVED',
+      'STALE_VERSION',
+      'QUOTE_MISMATCH',
+      'UNAUTHORIZED',
+      'FORBIDDEN',
+      'VALIDATION_ERROR',
+      'MODEL_UNAVAILABLE',
       '/api/health:',
       '/api/medscribe/generate:',
       '/api/v1/health:',
@@ -32,9 +41,15 @@ describe('Migrations, OpenAPI Contract, Model Registry & Render Deployment Confi
       '/api/v1/encounters/{encounterId}/versions/{versionId}/fhir:',
       '/api/v1/clinics/{clinicId}/audit-logs:',
     ];
-    for (const p of requiredPaths) {
-      expect(openapi).toContain(p);
+    for (const item of requiredItems) {
+      expect(openapi).toContain(item);
     }
+
+    const adapterCode = fs.readFileSync(
+      path.join(process.cwd(), 'server', 'adapters', 'geminiSoapAdapter.ts'),
+      'utf8'
+    );
+    expect(adapterCode).not.toContain('aistudio-build');
   });
 
   it('verifies models/registry.json flags Render free-tier transformer limits and DEC-05', () => {

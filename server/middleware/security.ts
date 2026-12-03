@@ -1,6 +1,17 @@
 import { randomUUID } from 'node:crypto';
+import cors from 'cors';
 import type { NextFunction, Request, Response } from 'express';
+import rateLimit from 'express-rate-limit';
 import { ServerConfig } from '../config/env';
+
+export type StandardErrorCode =
+  | 'NOT_APPROVED'
+  | 'STALE_VERSION'
+  | 'QUOTE_MISMATCH'
+  | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
+  | 'VALIDATION_ERROR'
+  | 'MODEL_UNAVAILABLE';
 
 export interface RequestWithMeta extends Request {
   requestId?: string;
@@ -8,8 +19,8 @@ export interface RequestWithMeta extends Request {
 
 export class HttpError extends Error {
   readonly statusCode: number;
-  readonly code: string;
-  constructor(statusCode: number, message: string, code = 'HTTP_ERROR') {
+  readonly code: StandardErrorCode | string;
+  constructor(statusCode: number, message: string, code: StandardErrorCode | string = 'VALIDATION_ERROR') {
     super(message);
     this.statusCode = statusCode;
     this.code = code;
@@ -20,6 +31,31 @@ export function attachRequestId(req: RequestWithMeta, res: Response, next: NextF
   const id = req.header('x-request-id') || randomUUID();
   req.requestId = id;
   res.setHeader('x-request-id', id);
+  next();
+}
+
+/**
+ * Structured JSON logger that NEVER logs request bodies, transcripts, audio, or credentials.
+ */
+export function structuredRequestLogger(
+  req: RequestWithMeta,
+  res: Response,
+  next: NextFunction
+): void {
+  const startNs = process.hrtime.bigint();
+  res.on('finish', () => {
+    const durationMs = Number((process.hrtime.bigint() - startNs) / 1_000_000n);
+    const entry = {
+      level: res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
+      event: 'http_request',
+      requestId: req.requestId || null,
+      method: req.method,
+      path: req.path,
+      statusCode: res.statusCode,
+      durationMs,
+    };
+    console.info(JSON.stringify(entry));
+  });
   next();
 }
 
@@ -36,45 +72,44 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
 
 export function corsAllowlist(config: ServerConfig) {
   const allowed = new Set(config.frontendOrigins);
-  return (req: Request, res: Response, next: NextFunction): void => {
-    const origin = req.header('origin');
-    if (origin && (allowed.has(origin) || (config.nodeEnv !== 'production' && origin.startsWith('http://localhost:')))) {
-      res.setHeader('Access-Control-Allow-Origin', origin);
-      res.setHeader('Vary', 'Origin');
-      res.setHeader('Access-Control-Allow-Credentials', 'true');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Request-Id');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-    }
-    if (req.method === 'OPTIONS') {
-      res.status(204).end();
-      return;
-    }
-    next();
-  };
+  return cors({
+    origin(origin, callback) {
+      // Allow non-browser / same-origin requests without Origin header
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      const isAllowed =
+        allowed.has(origin) ||
+        (allowed.size === 0 &&
+          config.nodeEnv !== 'production' &&
+          origin.startsWith('http://localhost:'));
+      if (isAllowed) {
+        callback(null, true);
+        return;
+      }
+      callback(new HttpError(403, 'Origin not allowed by CORS policy.', 'FORBIDDEN'));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+  });
 }
 
 export function createRateLimiter(maxRequests: number, windowMs: number) {
-  const hits = new Map<string, { count: number; resetAt: number }>();
-
-  return (req: Request, res: Response, next: NextFunction): void => {
-    const key = req.ip || 'unknown';
-    const now = Date.now();
-    const entry = hits.get(key);
-    if (!entry || entry.resetAt <= now) {
-      hits.set(key, { count: 1, resetAt: now + windowMs });
-      next();
-      return;
-    }
-    if (entry.count >= maxRequests) {
+  return rateLimit({
+    windowMs,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (req: RequestWithMeta, res) => {
       res.status(429).json({
         error: 'Rate limit exceeded. Please retry shortly.',
-        code: 'RATE_LIMITED',
+        code: 'VALIDATION_ERROR',
+        requestId: req.requestId,
       });
-      return;
-    }
-    entry.count += 1;
-    next();
-  };
+    },
+  });
 }
 
 export function sanitizedErrorHandler(
@@ -84,6 +119,7 @@ export function sanitizedErrorHandler(
   _next: NextFunction
 ): void {
   const requestId = req.requestId;
+
   if (err instanceof HttpError) {
     res.status(err.statusCode).json({
       error: err.message,
@@ -93,13 +129,42 @@ export function sanitizedErrorHandler(
     return;
   }
 
-  // Never log PHI, transcripts, audio, or credentials; log only route and code/requestId.
-  const code = (err as { code?: string })?.code || 'INTERNAL_ERROR';
-  console.error(`[API Error] method=${req.method} path=${req.path} code=${code} requestId=${requestId}`);
+  // Handle Express body-parser entity.too.large / SyntaxError without leaking internals
+  const errObj = err as { status?: number; type?: string; code?: string };
+  if (errObj?.type === 'entity.too.large' || errObj?.status === 413) {
+    res.status(413).json({
+      error: 'Request payload exceeds allowed size limit.',
+      code: 'VALIDATION_ERROR',
+      requestId,
+    });
+    return;
+  }
+
+  if (errObj?.type === 'entity.parse.failed' || (err instanceof SyntaxError && errObj?.status === 400)) {
+    res.status(400).json({
+      error: 'Malformed JSON request body.',
+      code: 'VALIDATION_ERROR',
+      requestId,
+    });
+    return;
+  }
+
+  // Never log PHI, transcripts, audio, or credentials; log only route, code, and requestId.
+  const code = errObj?.code || 'MODEL_UNAVAILABLE';
+  console.error(
+    JSON.stringify({
+      level: 'error',
+      event: 'unhandled_api_error',
+      requestId: requestId || null,
+      method: req.method,
+      path: req.path,
+      code,
+    })
+  );
 
   res.status(500).json({
     error: 'Internal server error',
-    code: 'INTERNAL_ERROR',
+    code: 'MODEL_UNAVAILABLE',
     requestId,
   });
 }

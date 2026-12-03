@@ -32,7 +32,7 @@ export class FhirExportService {
       throw new HttpError(
         409,
         `Export blocked: note version ${version.versionNumber} has status '${version.status}'. Only explicitly approved versions can be exported.`,
-        'APPROVAL_REQUIRED_FOR_EXPORT'
+        'NOT_APPROVED'
       );
     }
 
@@ -42,7 +42,7 @@ export class FhirExportService {
       throw new HttpError(
         409,
         'Integrity verification failed: approved content hash mismatch',
-        'HASH_INTEGRITY_FAILED'
+        'STALE_VERSION'
       );
     }
 

@@ -172,12 +172,12 @@ export class ApprovalsService {
     clientIp?: string
   ): Promise<SOAPNoteVersionRecord> {
     if (actor.role !== 'doctor') {
-      throw new HttpError(403, 'Only a licensed Doctor can approve clinical notes', 'DOCTOR_REQUIRED');
+      throw new HttpError(403, 'Only a licensed Doctor can approve clinical notes', 'FORBIDDEN');
     }
     const encounter = await this.store.getEncounter(encounterId);
-    if (!encounter) throw new HttpError(404, 'Encounter not found', 'NOT_FOUND');
+    if (!encounter) throw new HttpError(404, 'Encounter not found', 'VALIDATION_ERROR');
     if (encounter.clinicId !== actor.clinicId) {
-      throw new HttpError(403, 'Cross-clinic approval is forbidden', 'TENANT_FORBIDDEN');
+      throw new HttpError(403, 'Cross-clinic approval is forbidden', 'FORBIDDEN');
     }
 
     try {
@@ -208,7 +208,8 @@ export class ApprovalsService {
     } catch (err) {
       if (err instanceof ConflictError) {
         const status = err.code === 'NOT_FOUND' ? 404 : 409;
-        throw new HttpError(status, err.message, err.code);
+        const stdCode = err.code === 'NOT_FOUND' ? 'VALIDATION_ERROR' : 'STALE_VERSION';
+        throw new HttpError(status, err.message, stdCode);
       }
       throw err;
     }

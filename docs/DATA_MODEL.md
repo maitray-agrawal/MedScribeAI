@@ -23,9 +23,17 @@
 
 > **Governance Reminder ([rules.md](../rules.md)):** Always obtain explicit team approval before modifying shared interfaces in `src/types.ts` because changes affect both `server.ts` and React components.
 
-### A.2 Current Browser Persistence (`VERIFIED IMPLEMENTED` / **`LEGACY`**)
-- `medscribe_lite_encounters_v1` in `window.localStorage`: stores JSON array of `EncounterRecord`. **No encryption, no server backup, no multi-user sync.** Slated for removal in the online-only target product.
-- `medscribe_lite_language_v1` in `window.localStorage`: stores `'en' | 'es'` UI language preference (non-PHI UI preference; safe to keep).
+### A.2 Current Browser Persistence & Online Migration (`work/*` Branches)
+- **`feature/developer-a-a1-online-only` (`LEGACY` baseline):** `medscribe_lite_encounters_v1` in `localStorage`.
+- **`work/frontend-clinical-workflow` (`IMPLEMENTED` pending merge):** All `localStorage` patient/encounter persistence removed (`medscribe_lite_encounters_v1` deleted); encounters sync through typed API client (`src/api/client.ts`) matching `contracts/openapi.yaml`.
+- **`medscribe_lite_language_v1`:** Stores `'en' | 'es'` UI language preference only (non-PHI preference).
+
+### A.3 Neon PostgreSQL Schema & OpenAPI Contract (`work/backend-clinical-platform`)
+- `contracts/openapi.yaml` defines 27 paths across `/api/health`, `/api/medscribe/generate`, and `/api/v1/*` (auth, clinics, patients, encounters, audio upload/transcribe, IE extract, verify, SOAP draft/versions, approve/reject, FHIR export, audit logs).
+- `db/migrations/001_initial_schema.sql` implements the multi-tenant DDL below with an append-only SQL trigger blocking updates/deletes on `soap_note_versions` rows where `status = 'approved'`, while live execution awaits a configured `DATABASE_URL`.
+
+### A.4 Clinical NER & Assertion Schema (`work/dataset-and-research`)
+- `evaluation/annotations/medscribe.clinical_ner.v1.schema.json` enforces 12 clinical entity types with NFC character offsets and strict provenance gating (`synthetic_template` vs `clinician_validated`).
 
 ---
 

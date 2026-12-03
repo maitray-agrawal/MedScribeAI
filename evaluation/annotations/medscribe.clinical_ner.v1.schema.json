@@ -1,0 +1,386 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://medscribe.ai/schemas/medscribe.clinical_ner.v1.schema.json",
+  "title": "MedScribe Clinical NER, Assertion, Temporality, and IAA Annotation Record (v1)",
+  "description": "Formal schema for multilingual clinical span annotations, assertion/negation/temporality attributes, dual-annotator submissions, adjudication metadata, and inter-annotator agreement (IAA) metrics.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "sample_id",
+    "dataset_version",
+    "split",
+    "language",
+    "reference_text",
+    "source_type",
+    "validation_provenance",
+    "annotator_submissions",
+    "adjudication",
+    "iaa"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "medscribe.clinical_ner.v1"
+    },
+    "sample_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_.-]+$"
+    },
+    "dataset_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "split": {
+      "type": "string",
+      "enum": ["train", "dev", "test", "test_held_out"]
+    },
+    "language": {
+      "type": "string",
+      "enum": ["en", "hi", "mr", "hi-en", "mr-en"]
+    },
+    "reference_text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_type": {
+      "type": "string",
+      "enum": ["synthetic", "consented_clinical", "public_benchmark"]
+    },
+    "validation_provenance": {
+      "type": "string",
+      "description": "Strict provenance gate: synthetic or single-reviewer labels MUST NOT be tagged clinician_validated.",
+      "enum": [
+        "synthetic_template",
+        "single_reviewer_draft",
+        "dual_annotator_unadjudicated",
+        "dual_annotator_adjudicated",
+        "clinician_validated"
+      ]
+    },
+    "consultation_id": {
+      "type": ["string", "null"]
+    },
+    "speaker_id": {
+      "type": ["string", "null"]
+    },
+    "missing_information": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": []
+    },
+    "annotator_submissions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/AnnotatorSubmission"
+      }
+    },
+    "adjudication": {
+      "$ref": "#/$defs/AdjudicationRecord"
+    },
+    "iaa": {
+      "$ref": "#/$defs/IAAMetrics"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "validation_provenance": {
+            "const": "clinician_validated"
+          }
+        },
+        "required": ["validation_provenance"]
+      },
+      "then": {
+        "properties": {
+          "annotator_submissions": {
+            "minItems": 2
+          },
+          "adjudication": {
+            "properties": {
+              "status": {
+                "const": "adjudicated"
+              },
+              "adjudicator_role": {
+                "const": "senior_clinician"
+              }
+            },
+            "required": ["status", "adjudicator_id", "adjudicator_role", "adjudicated_at"]
+          },
+          "iaa": {
+            "properties": {
+              "iaa_computed": {
+                "const": true
+              }
+            },
+            "required": ["iaa_computed"]
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "EntityType": {
+      "type": "string",
+      "enum": [
+        "medication",
+        "dosage",
+        "unit",
+        "frequency",
+        "duration",
+        "symptom",
+        "condition_mention",
+        "allergy",
+        "vital",
+        "negation",
+        "temporality",
+        "assertion_status"
+      ]
+    },
+    "AssertionStatus": {
+      "type": "string",
+      "enum": [
+        "affirmed",
+        "negated",
+        "uncertain",
+        "conditional",
+        "not_applicable"
+      ]
+    },
+    "Temporality": {
+      "type": "string",
+      "enum": [
+        "current",
+        "historical",
+        "planned",
+        "family_history",
+        "unknown"
+      ]
+    },
+    "Experiencer": {
+      "type": "string",
+      "enum": ["patient", "family", "other"]
+    },
+    "ClinicalSpan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "span_id",
+        "text",
+        "start_char",
+        "end_char",
+        "entity_type",
+        "assertion_status",
+        "temporality",
+        "negated",
+        "safety_critical"
+      ],
+      "properties": {
+        "span_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start_char": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end_char": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "entity_type": {
+          "$ref": "#/$defs/EntityType"
+        },
+        "assertion_status": {
+          "$ref": "#/$defs/AssertionStatus"
+        },
+        "temporality": {
+          "$ref": "#/$defs/Temporality"
+        },
+        "negated": {
+          "type": "boolean"
+        },
+        "safety_critical": {
+          "type": "boolean"
+        },
+        "experiencer": {
+          "$ref": "#/$defs/Experiencer",
+          "default": "patient"
+        },
+        "negation_cue_span_id": {
+          "type": ["string", "null"]
+        },
+        "temporality_cue_span_id": {
+          "type": ["string", "null"]
+        },
+        "normalized_value": {
+          "type": ["string", "null"]
+        },
+        "code_system": {
+          "type": ["string", "null"],
+          "enum": ["RxNorm", "SNOMED-CT", "ICD-10", "LOINC", "UCUM", null]
+        },
+        "concept_code": {
+          "type": ["string", "null"]
+        },
+        "notes": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "AnnotatorSubmission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "annotator_id",
+        "annotator_role",
+        "annotated_at",
+        "spans"
+      ],
+      "properties": {
+        "annotator_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "annotator_role": {
+          "type": "string",
+          "enum": [
+            "clinician",
+            "clinical_nlp_annotator",
+            "synthetic_generator",
+            "automated_prelabel"
+          ]
+        },
+        "annotated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "blinded": {
+          "type": "boolean",
+          "default": true
+        },
+        "spans": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ClinicalSpan"
+          }
+        }
+      }
+    },
+    "AdjudicationRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "adjudicator_id",
+        "adjudicator_role",
+        "adjudicated_at",
+        "conflict_count",
+        "adjudicated_spans"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "synthetic_only",
+            "pending_second_pass",
+            "disagreement_open",
+            "adjudicated"
+          ]
+        },
+        "adjudicator_id": {
+          "type": ["string", "null"]
+        },
+        "adjudicator_role": {
+          "type": "string",
+          "enum": ["senior_clinician", "lead_annotator", "none"]
+        },
+        "adjudicated_at": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "conflict_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "disagreement_notes": {
+          "type": ["string", "null"]
+        },
+        "adjudicated_spans": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ClinicalSpan"
+          }
+        }
+      }
+    },
+    "IAAMetrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "iaa_computed",
+        "annotator_ids",
+        "span_exact_f1",
+        "span_relaxed_f1",
+        "entity_type_cohens_kappa",
+        "assertion_cohens_kappa",
+        "temporality_cohens_kappa",
+        "safety_critical_recall"
+      ],
+      "properties": {
+        "iaa_computed": {
+          "type": "boolean"
+        },
+        "annotator_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "span_exact_f1": {
+          "type": ["number", "null"],
+          "minimum": 0.0,
+          "maximum": 1.0
+        },
+        "span_relaxed_f1": {
+          "type": ["number", "null"],
+          "minimum": 0.0,
+          "maximum": 1.0
+        },
+        "entity_type_cohens_kappa": {
+          "type": ["number", "null"],
+          "minimum": -1.0,
+          "maximum": 1.0
+        },
+        "assertion_cohens_kappa": {
+          "type": ["number", "null"],
+          "minimum": -1.0,
+          "maximum": 1.0
+        },
+        "temporality_cohens_kappa": {
+          "type": ["number", "null"],
+          "minimum": -1.0,
+          "maximum": 1.0
+        },
+        "safety_critical_recall": {
+          "type": ["number", "null"],
+          "minimum": 0.0,
+          "maximum": 1.0
+        },
+        "iaa_notes": {
+          "type": ["string", "null"]
+        }
+      }
+    }
+  }
+}

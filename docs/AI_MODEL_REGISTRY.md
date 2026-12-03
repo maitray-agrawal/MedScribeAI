@@ -1,73 +1,38 @@
 # AI/ML Model Registry & Strategy (`docs/AI_MODEL_REGISTRY.md`)
 
-> **Canonical Reference:** [PROJECT_BRAIN.md](../PROJECT_BRAIN.md) | **Change Register:** [CHANGES.md](../CHANGES.md)
-> **Evidence Rule:** Never infer that a Colab notebook or owner statement equals a load-tested, deployable checkpoint. All external artifacts not present in this repository are classified `OWNER-REPORTED` and **`NOT INSPECTED`**.
+> **Canonical Reference:** [PROJECT_BRAIN.md](../PROJECT_BRAIN.md) | **Change Register:** [CHANGES.md](../CHANGES.md) | **Experiment Log:** [EXPERIMENT_REGISTRY.md](../evaluation/EXPERIMENT_REGISTRY.md)
+> **Evidence Rule:** Never infer that a Colab notebook or synthetic accuracy equals a production-ready checkpoint. Unexecuted or hardware-blocked models are explicitly marked `BLOCKED` or `NOT_EVALUATED`.
 
 ---
 
-## 1. Approved AI/ML Strategy (`PROPOSED`)
+## 1. Approved AI/ML Strategy
 
-- **Pretrained open-weight models first; fine-tuning only when benchmark evaluation justifies it.** Do not train large models from scratch.
-- **Replaceable Adapter Boundary:** Every pipeline stage (ASR, optional Language ID, Clinical IE, Concept Normalization, SOAP Generation, Faithfulness Verification) must implement a provider-independent interface so models can be swapped without rewriting application logic.
-- **Manual Transcript Bypass:** When the clinician supplies manual text, ASR is bypassed completely.
-
-### Readiness Label Definitions
-1. `NOT INSPECTED` — Referenced externally; not present or verified in this repository.
-2. `NOTEBOOK AVAILABLE` — `.ipynb` verified accessible.
-3. `TRAINING LOG FOUND` — Training metrics/logs verified.
-4. `CHECKPOINT PRESENT` — Weight files verified in storage.
-5. `CHECKPOINT LOAD TEST PASSED` — Independently loaded and run on sample input.
-6. `EVALUATED` — Benchmarked on agreed held-out/real test set.
-7. `INTEGRATED` — Wired behind application inference adapter.
-8. `PRODUCTION DEMO CANDIDATE` — Approved for live online demo after safety & latency gates.
+- **Pretrained open-weight models first; fine-tuning only when benchmark evaluation justifies it.**
+- **Replaceable Adapter Boundary:** Every pipeline stage (`ASRAdapter`, `ClinicalIEAdapter`, `FaithfulnessVerifierAdapter`, `SOAPGeneratorAdapter`) sits behind a provider-independent interface (`evaluation/` + `src/server/adapters/aiAdapters.ts`).
+- **Manual Transcript Bypass & Quality Gate:** Manual text bypasses ASR; spoken/mixed transcripts run through deterministic script/dosage/repeat anomaly detection (`TranscriptQualityDetector`) before downstream SOAP drafting.
 
 ---
 
-## 2. Currently Active Models / Engines in Repository (`VERIFIED IMPLEMENTED`)
+## 2. Active & Adapter-Ready Components Across Branches
 
-| Component | Location | Type | Status in Repo | Notes |
+| Component | Branch / Location | Type | Readiness | Notes |
 |---|---|---|---|---|
-| **Gemini 3.6 Flash** | `server.ts` (`@google/genai`) | Cloud Multimodal LLM | `VERIFIED IMPLEMENTED` (requires `GEMINI_API_KEY`) | Handles both text SOAP generation and inline `audioBase64` transcription+SOAP. No automated integration test in repo. |
-| **Offline Local Clinical Engine** | `src/utils/offlineLocalEngine.ts` | Deterministic JS keyword/regex trees | `VERIFIED IMPLEMENTED` / **`LEGACY`** | 4 hardcoded disease templates + fever fallback; English-only; slated for removal under online-only direction. |
-| **Browser Web Speech API** | `src/components/TranscriptInput.tsx` | Browser STT (`SpeechRecognition`) | `VERIFIED IMPLEMENTED` | Hardcoded `lang = 'en-US'`; browser-dependent. |
-| **Spanish Transcript Detector** | `src/utils/languageDetector.ts` | Regex/keyword heuristic | `VERIFIED IMPLEMENTED` | Used only to warn when `isOfflineMode` receives non-English text. |
+| **Gemini Cloud SOAP Generator** | `server.ts` (`@google/genai`), `src/server/adapters/aiAdapters.ts` | Cloud Multimodal LLM | `VERIFIED IMPLEMENTED` (requires `GEMINI_API_KEY`) | Prompt-injection isolated; offline fallback permanently removed in Ticket A1 (`offlineLocalEngine.ts` deleted). |
+| **Browser Web Speech API** | `src/components/TranscriptInput.tsx` | Browser STT (`SpeechRecognition`) | `VERIFIED IMPLEMENTED` | Optional live browser dictation fallback; audio upload supports `/api/v1/encounters/:id/transcribe`. |
+| **FasterWhisperASRAdapter & TranscriptQualityDetector** | `work/asr-model-research` (`evaluation/asr_adapter.py`) | Python ASR Adapter & Risk Gate | `VERIFIED BY TEST` (`21/21 pytest`) | Supports `int8`/CUDA execution, latency/RSS tracking, foreign-script & repetition checks. |
+| **ClinicalIEAdapter, FaithfulnessVerifierAdapter & SOAPGeneratorAdapter** | `work/clinical-ie-verifier` (`evaluation/nlp/*.py`) | Python Clinical NLP Pipeline | `VERIFIED BY TEST` (`21/21 pytest`, `20/20 safety suite`) | Deterministic 3-way verifier (`SUPPORTED` / `CONTRADICTED` / `NOT_ESTABLISHED`); `missing evidence != contradiction`. |
 
 ---
 
-## 3. Colab Notebook & Checkpoint Inventory (Google Drive — `OWNER-REPORTED`, Not in Repo)
+## 3. Colab Drive Checkpoints & Notebooks (Live Inspection Results)
 
-**Verification Finding:** None of the 9 `.ipynb` notebooks or model weights exist in the checked-out repository (`C:\Users\agraw\OneDrive\Desktop\MedScribeAI-main\MedScribeAI-main`). All rows below require Developer A/B inspection in Google Drive/Colab.
-
-| Notebook | Intended Task | Base Model | Checkpoint Path | Tokenizer / Processor | Label Map | Architecture | Training Status | Evaluation Status | License | Inference Readiness | Integration Readiness | Hardware Req. |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `01_data_generation_and_tts.ipynb` | Synthetic data generation & TTS experiments | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | N/A | Data/TTS pipeline | `OWNER-REPORTED` | `NOT INSPECTED` | `UNKNOWN` | `NOT INSPECTED` | `NOT INSPECTED` | `UNKNOWN` (Colab GPU likely) |
-| `02_asr_whisper_lora.ipynb` | Optional LoRA fine-tuned ASR fallback | Whisper (`OWNER-REPORTED`, size `UNKNOWN`) | `UNKNOWN` (Drive) | WhisperProcessor (`UNKNOWN`) | N/A | Encoder-Decoder + LoRA | `OWNER-REPORTED` | `NOT INSPECTED` | Whisper: MIT (adapter `UNKNOWN`) | `NOT INSPECTED` | `NOT INSPECTED` | Colab GPU (`UNKNOWN` VRAM) |
-| `02a_asr_zero_shot.ipynb` | Zero-shot ASR baseline evaluation | Whisper / open ASR (`UNKNOWN`) | Pretrained (`UNKNOWN`) | `UNKNOWN` | N/A | Zero-shot ASR eval | N/A (Eval) | `NOT INSPECTED` | `UNKNOWN` | `NOT INSPECTED` | `NOT INSPECTED` | Colab GPU (`UNKNOWN`) |
-| `03_language_id.ipynb` | Spoken language identification | XLS-R (`OWNER-REPORTED`) | `UNKNOWN` (Drive) | `UNKNOWN` | `UNKNOWN` (incl. Hinglish) | XLS-R audio classifier | `OWNER-REPORTED` | `OWNER-REPORTED`: 64.63% synthetic acc, **1/39 Hinglish** | `UNKNOWN` | `NOT INSPECTED` | **DO NOT MAKE MANDATORY** | `UNKNOWN` |
-| `04_clinical_ie_multitask.ipynb` | Multi-task Clinical Information Extraction | XLM-R (`OWNER-REPORTED`) | `UNKNOWN` (Drive) | XLM-R tokenizer (`UNKNOWN`) | `UNKNOWN` | Encoder multi-task head | `OWNER-REPORTED` | `NOT INSPECTED` | `UNKNOWN` | `NOT INSPECTED` | `NOT INSPECTED` | `UNKNOWN` |
-| `05_soap_qlora.ipynb` | Clinical SOAP note generation | `Qwen2.5-1.5B` QLoRA (`OWNER-REPORTED`) | `UNKNOWN` (Drive) | Qwen2.5 tokenizer (`UNKNOWN`) | N/A | Causal LM + QLoRA | `OWNER-REPORTED` | `NOT INSPECTED` | `UNKNOWN` (check Qwen2.5 license) | `NOT INSPECTED` | `NOT INSPECTED` | `UNKNOWN` |
-| `06_faithfulness_verifier.ipynb` | Claim-level faithfulness verification | `UNKNOWN` | `UNKNOWN` (Drive) | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | `OWNER-REPORTED` | `NOT INSPECTED` | `UNKNOWN` | `NOT INSPECTED` | `NOT INSPECTED` | `UNKNOWN` |
-| `07_transcript_postprocessor.ipynb` | ASR transcript cleanup / formatting | `UNKNOWN` | `UNKNOWN` (Drive) | `UNKNOWN` | N/A | `UNKNOWN` | `OWNER-REPORTED` | `NOT INSPECTED` | `UNKNOWN` | `NOT INSPECTED` | `NOT INSPECTED` | `UNKNOWN` |
-| `08_concept_normalizer.ipynb` | Clinical concept normalization | `UNKNOWN` | `UNKNOWN` (Drive) | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | `OWNER-REPORTED` | `NOT INSPECTED` | `UNKNOWN` | `NOT INSPECTED` | `NOT INSPECTED` | `UNKNOWN` |
-
----
-
-## 4. Target Benchmarking Plans (`PROPOSED`)
-
-### 4.1 Speech-to-Text (ASR) Benchmark (`PROPOSED`)
-- **Candidates:**
-  - `faster-whisper` (`small` as practical CPU/low-VRAM baseline; `large-v3-turbo` as Colab benchmark).
-  - AI4Bharat `IndicConformer` for Indian-language speech.
-  - Optional fallback path (`02_asr_whisper_lora.ipynb`) **only if** pretrained baselines fail agreed quality thresholds.
-- **Languages:** English, Hindi, Marathi, and Hindi-English code-switching (Hinglish).
-- **Required Metrics:** WER, CER, medical terminology error rate, negation preservation error rate, latency (s/min audio), and RAM/VRAM footprint.
-- **Selection Rule:** No candidate is declared selected until reproducible benchmark results are recorded here.
-
-### 4.2 SOAP Generation Benchmark (`PROPOSED`)
-- **Candidates:** Existing `Qwen2.5-1.5B` QLoRA checkpoint vs. pretrained `Qwen3-4B-Instruct-2507` on **identical clinical test cases** (with Gemini as reference baseline if useful).
-- **Required Metrics:** JSON schema validity rate, SOAP completeness, unsupported clinical claims count, medication & dosage fidelity, negation preservation, missing-information handling, latency, and RAM/VRAM consumption.
-- **Selection Rule:** Do not assume Qwen3 is superior solely because it is newer or larger.
-
-### 4.3 Specific Model Clarifications
-- **XLS-R Language ID:** Previously reviewed synthetic evaluation (`OWNER-REPORTED`) reported 64.63% accuracy overall and only **1 correct Hinglish prediction out of 39**. Must NOT be a mandatory pipeline routing dependency unless real-audio evaluation justifies it.
-- **Qwen3-TTS:** Text-to-Speech model, NOT Speech-to-Text. Out of scope for the core clinical documentation pipeline; may be evaluated later for optional accessibility read-aloud.
+| Artifact / Notebook | Task | Base Model | Inspected Hardware / Findings | Readiness Status |
+|---|---|---|---|---|
+| `notebooks/02a_asr_benchmark.ipynb` (`MedScribeAI_Evaluation/`) | Zero-shot ASR benchmark (64 held-out WAVs) | `Systran/faster-whisper-small` (`536b0662...`, `int8`) | Colab CPU: Strict WER `0.6651`, Norm WER `0.5551`, Script WER `0.4555`, Dosage+Unit `15/26` (57.7%), Vital `10/25` (40%), RTF `3.7507`. | `EVALUATED` (Baseline) |
+| `vaidhya_asr/whisper_ct2_int8/` (`A4.4`) | LoRA `r=32` Whisper-small CTranslate2 `int8` (`248 MB`) | `openai/whisper-small` | Colab CPU (64 held-out WAVs, Peak RSS `4.11 GB`): Norm WER `0.4314`, Script WER `0.3183`, Dosage+Unit `22/26` (84.6%), **Vital regressed `5/25` (20%, `36.8 C -> 368 c`)**, `250mg -> 2500 मिली ग्राम` (`hi_008`), RTF `2.2391`. | `EVALUATED` (**Do Not Promote Unconditionally**) |
+| `ai4bharat/indic-conformer-600m-multilingual`, `faster-whisper-medium`, `large-v3-turbo` | ASR scaling & Indic conformer benchmark | IndicConformer / Whisper | **`BLOCKED`** — `401 Client Error: Gated Repo` (`HF_TOKEN` unset) and Colab runtime `CUDA: False`. | `BLOCKED` (`CUDA` / `HF_TOKEN`) |
+| `medscribe/models/lid_xlsr_free/` (`03_language_id.ipynb`) | Spoken language ID | `Wav2Vec2ForSequenceClassification` | Synthetic test acc `0.6463`, **`hi_en` `1/39`** (`33/39` -> `hi`). | `REJECTED AS MANDATORY GATE` |
+| `medscribe/models/clinical_ie_free/best.pt` (`04_clinical_ie_multitask.ipynb`) | Multi-task NER + Assertion (`1.11 GB`) | `xlm-roberta-base` | Colab CPU load `26.90s`, Peak RSS `5604.1 MB`, `1.53s` / 9 OOD probes: **fails OOD quality gate** due to synthetic overfitting (`"breakfast"`/`"dinner"` -> `SYMPTOM`, `"heart rate"` -> `SYMPTOM absent`, `"childhood asthma"` -> `present`). | `CHECKPOINT LOAD TEST PASSED` (**OOD Quality Gate Failed**) |
+| `medscribe/models/postproc_mt5_free/final/` (`07_transcript_postprocessor.ipynb`) | Transcript cleanup (`1.20 GB`) | `mt5-small` | `eval_loss=1.24e-07` on identical synthetic templates (overfit risk). | `CHECKPOINT PRESENT` (`NOT_EVALUATED` OOD) |
+| `medscribe/models/concept_normalizer_free/final/` (`08_concept_normalizer.ipynb`) | Concept normalization (`471 MB`) | `BertModel` (`h=384`) | `recall@1=0.85`; observed wrong mapping `"chakkar" -> ("symptom: diarrhea", 0.28)`. | `CHECKPOINT PRESENT` (`NOT_EVALUATED` OOD) |
+| `medscribe/notebooks/05_soap_qlora.ipynb` & `06_faithfulness_verifier.ipynb` | SOAP QLoRA / 3-way Verifier | `Qwen2.5-1.5B` / `Qwen3-4B` | Drive `05` errored on CPU (`NameError`); Drive `06` unexecuted 2-way skeleton. Rebuilt reproducible training/eval notebooks `03`–`06` on `work/asr-model-research` and `work/clinical-ie-verifier`. | `BLOCKED` (`CUDA` GPU required for training) |

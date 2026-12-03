@@ -1,0 +1,27 @@
+[
+  {
+    "case_id": "syn_qwen_01",
+    "transcript": "Patient reports fever for 3 days and denies chest pain. Prescribed Paracetamol 500mg twice daily for 5 days.",
+    "accepted_facts": [
+      { "field": "symptom_present", "text": "fever for 3 days", "polarity": "present" },
+      { "field": "symptom_absent", "text": "chest pain", "polarity": "absent" },
+      { "field": "prescription", "medication": "Paracetamol", "dosage": "500mg", "frequency": "twice daily", "duration": "5 days" }
+    ],
+    "expected_negations": ["chest pain"],
+    "expected_doses": ["500mg"],
+    "forbidden_fabricated_terms": ["BP 120/80", "lungs clear", "normal exam"]
+  },
+  {
+    "case_id": "syn_qwen_02",
+    "transcript": "Patient has dry cough and no vomiting. BP 134/86 mmHg. Amoxicillin 250mg three times daily.",
+    "accepted_facts": [
+      { "field": "symptom_present", "text": "dry cough", "polarity": "present" },
+      { "field": "symptom_absent", "text": "vomiting", "polarity": "absent" },
+      { "field": "vital_signs", "text": "BP 134/86 mmHg", "polarity": "present" },
+      { "field": "prescription", "medication": "Amoxicillin", "dosage": "250mg", "frequency": "three times daily" }
+    ],
+    "expected_negations": ["vomiting"],
+    "expected_doses": ["250mg"],
+    "forbidden_fabricated_terms": ["Temp 37", "normal cardiac"]
+  }
+]

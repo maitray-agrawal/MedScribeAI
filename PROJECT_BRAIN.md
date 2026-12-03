@@ -39,19 +39,19 @@ Primary care clinics and low-resource outpatient facilities face heavy clinical 
 
 | Dimension | CURRENT Repository State | PROPOSED Target Product |
 |---|---|---|
-| **Connectivity Model** | Hybrid Cloud Gemini + browser-native `offlineLocalEngine.ts` + `localStorage` (`VERIFIED IMPLEMENTED` / `LEGACY`) | **ONLINE-ONLY** web application (`PROPOSED`) |
-| **Frontend** | React 19 + TypeScript + Vite 6 + Tailwind CSS v4 (`VERIFIED IMPLEMENTED`) | Preserve React + TypeScript + Vite stack (`PROPOSED`) |
-| **Backend** | Single-file Express 4 server (`server.ts`) with `/api/health` and `/api/medscribe/generate` (`VERIFIED IMPLEMENTED`) | Modular Express API with auth, RBAC, versioning, audit logging, and model adapters (`PROPOSED`) |
-| **AI Generation** | Direct `@google/genai` call to `gemini-3.6-flash` (`VERIFIED IMPLEMENTED`) | Adapter layer benchmarking pretrained open-weight models (Whisper / IndicConformer, Qwen3-4B / Qwen2.5-1.5B, XLM-R IE) (`PROPOSED`) |
-| **Persistence** | Browser `localStorage` (`medscribe_lite_encounters_v1`) (`VERIFIED IMPLEMENTED` / `LEGACY`) | Server-side Neon PostgreSQL (`PROPOSED`) |
-| **Auth & Roles** | None (`VERIFIED IMPLEMENTED` — absent) | Authenticated multi-role RBAC (`Super Admin`, `Clinic Admin`, `Doctor`, `Receptionist`, `Patient`) (`PROPOSED`) |
-| **Approval Gate** | None — AI output is labelled `"Verified"` and saved as `"finalized"` immediately (`VERIFIED IMPLEMENTED` defect) | Explicit Doctor review, edit, approval, immutable note versions, and content hashes (`PROPOSED`) |
+| **Connectivity Model** | Online-only Cloud Gemini (`offlineLocalEngine.ts` & `languageDetector.ts` removed in Ticket A1) (`VERIFIED IMPLEMENTED`); `localStorage` PHI removed in `work/frontend-clinical-workflow` | **ONLINE-ONLY** web application backed by Neon PostgreSQL (`PROPOSED` / in `work/*` branches) |
+| **Frontend** | React 19 + TypeScript + Vite 6 + Tailwind CSS v4 (`VERIFIED IMPLEMENTED`) | Preserve React + TypeScript + Vite stack (`work/frontend-clinical-workflow`: AI Draft / Approve gate, Evidence tab, light surfaces) |
+| **Backend** | `feature/developer-a-a1-online-only`: `server.ts` (2 routes); `work/backend-clinical-platform`: modular `/api/v1/*` + OpenAPI (`27` paths) + Neon DDL | Modular Express API with auth, RBAC, versioning, audit logging, and model adapters |
+| **AI Generation** | Direct `@google/genai` call in `server.ts` (`feature/*`); Python adapters & 20-case safety suite in `work/asr-model-research` & `work/clinical-ie-verifier` | Adapter layer benchmarking pretrained open-weight models (Whisper / IndicConformer, Qwen3-4B / Qwen2.5-1.5B, XLM-R IE) |
+| **Persistence** | `feature/*`: browser `localStorage` (`LEGACY`); `work/backend-clinical-platform` & `work/frontend-clinical-workflow`: server-backed Neon PostgreSQL schema & API client | Server-side Neon PostgreSQL (`PROPOSED`, awaiting `DATABASE_URL`) |
+| **Auth & Roles** | `feature/*`: absent; `work/backend-clinical-platform`: JWT/bcrypt auth + clinic RBAC (`doctor`/`nurse`/`chw`/`admin`) | Authenticated multi-role RBAC with least-privilege clinic isolation |
+| **Approval Gate** | `feature/*` baseline: premature `"Verified"` badge; `work/frontend-clinical-workflow` + `work/backend-clinical-platform`: explicit `"AI Draft"` -> `in_review` -> Doctor Approve & immutable version trigger | Explicit Doctor review, edit, approval, immutable note versions, and content hashes |
 | **Safety Posture** | Clinical documentation assistant; NOT an autonomous diagnostic or prescribing system | Hard invariant: no fabricated clinical facts, claim-level evidence grounding, editable "Verify before billing" codes |
 
 ### Team & Current Stage
-- **Team:** Two primary developers — **Developer A** (Project Brain & documentation lead; post-handoff Frontend/UX/Vercel owner) and **Developer B** (post-handoff Backend/Database/Auth/AI adapters/Render owner).
-- **Current Development Stage:** **Phase 0 (Repository Intelligence & Project Brain Handoff)**. Existing codebase builds (`npm run build`), passes type-check (`npm run lint`), and passes 46/46 Vitest unit/smoke tests (`VERIFIED BY TEST`).
-- **Immediate Next Steps:** Review and reconcile `PROJECT_BRAIN.md` and `CHANGES.md` between Developer A and Developer B, resolve open decisions in [docs/DECISIONS_AND_OPEN_QUESTIONS.md](docs/DECISIONS_AND_OPEN_QUESTIONS.md), verify Google Drive model checkpoints, and begin Phase 1 baseline stabilization.
+- **Team:** Two primary developers — **Developer A** (Project Brain, frontend, evaluation, documentation) and **Developer B** (backend, database, auth, AI adapters), with **Workstream C** dataset & research alignment.
+- **Current Development Stage:** **Post-A4.3 Master Execution Cycle** across 5 independently tested `work/*` branches atop baseline `feature/developer-a-a1-online-only` (`6268cb7` / `e710cbd`).
+- **Immediate Next Steps:** Review and merge verified `work/*` branches into integration branch, provision `DATABASE_URL` (Neon), execute GPU-blocked benchmarks (`CUDA` + `HF_TOKEN`), and perform dual-clinician validation on sampled `dataset_v2` records.
 
 ---
 
@@ -112,10 +112,11 @@ What actually exists and runs in this repository today:
   - Express 4 server on hardcoded `PORT = 3000` (does **not** read `process.env.PORT` and does **not** import `dotenv`, despite `dotenv` being in `package.json`).
   - `GET /api/health` returning `{ status: 'ok', app: 'MedScribe Lite' }`.
   - `POST /api/medscribe/generate` calling `@google/genai` (`gemini-3.6-flash`, `temperature: 0.1`, `responseMimeType: 'application/json'`) with `<patient_demographics>` and `<clinical_transcript>` boundary tags and optional inline `audioBase64`.
-- **Legacy Offline Stack (`src/utils/offlineLocalEngine.ts`, `src/utils/languageDetector.ts`):**
-  - Rule/keyword-based local SOAP synthesizer (`Malaria`, `Hypertension`, `Otitis Media`, `Gastroenteritis`, fallback `Fever`) invoked manually via Header toggle or automatically when `/api/medscribe/generate` fails.
+- **Online-Only Mode Enforcement (Ticket A1 Verified):**
+  - `src/utils/offlineLocalEngine.ts`, `src/utils/languageDetector.ts`, and `src/__tests__/offlineLocalEngine.test.tsx` are **deleted** from the repository (`VERIFIED IMPLEMENTED`). Online failures show `#error-banner` + `#btn-retry-generate` while preserving transcript & audio payload without fabricating offline SOAP notes.
 - **Verification & CI:**
-  - 7 test files in `src/__tests__/` with **46 passing Vitest tests** (`happy-dom` environment), `tsc --noEmit` passing with 0 errors, and production build (`vite build` + `esbuild server.ts`) passing (`VERIFIED BY TEST`).
+  - On baseline `feature/developer-a-a1-online-only`: `6` Vitest files (`41/41` tests) + `3` Python evaluation suites (`17/17` tests in `evaluation/tests/`), `tsc --noEmit` (0 errors), and `npm run build` (`VERIFIED BY TEST`).
+  - Independent `work/*` branches add: `work/backend-clinical-platform` (`7` Vitest files / `43/43` tests), `work/frontend-clinical-workflow` (`7` Vitest files / `47/47` tests), `work/asr-model-research` (`21/21` pytest), `work/clinical-ie-verifier` (`21/21` pytest + `20/20` safety regression cases), and `work/dataset-and-research` (`20/20` pytest incl. `dataset_v2.py`).
   - `.github/workflows/ci.yml` running `npm ci`, `npm run lint`, `npm run test`, `npm run build` on `main`.
 
 ---
@@ -257,13 +258,13 @@ Full diagrams (target architecture, clinical data flow, AI inference pipeline, a
 
 Full registry: **[docs/AI_MODEL_REGISTRY.md](docs/AI_MODEL_REGISTRY.md)**.
 
-**Critical Fact:** None of the 9 Colab notebooks (`01_data_generation_and_tts.ipynb` through `08_concept_normalizer.ipynb`) or Google Drive checkpoints are present in this checked-out repository. Their existence and training status are `OWNER-REPORTED` only; their readiness status in this repo is **`NOT INSPECTED`** until Developer A/B inspects the Google Drive folder and runs checkpoint load tests.
-
-- **Verified in Repo Today:**
-  - Cloud Gemini call (`gemini-3.6-flash` via `@google/genai` in `server.ts`) — `VERIFIED IMPLEMENTED` (requires `GEMINI_API_KEY` at runtime).
-  - Browser-native `offlineLocalEngine.ts` (rule-based JS regex engine) — `VERIFIED IMPLEMENTED` / `LEGACY`.
+- **Inspected Notebooks & Drive Inventory:**
+  - Committed in repo (`feature/developer-a-a1-online-only`): `notebooks/02a_asr_benchmark.ipynb`, `notebooks/02b_synthetic_asr_dataset.ipynb` (plus `03`–`06` on `work/asr-model-research` & `work/clinical-ie-verifier`).
+  - Live Colab/Drive inspection (`docs/MASTER_EXECUTION_BASELINE.md` & `docs/AI_MODEL_REGISTRY.md`) verified: `vaidhya_asr/whisper_ct2_int8` (64-sample CPU eval completed in A4.4), `clinical_ie_free/best.pt` (load test passed `26.90s`, **failed 9-probe OOD synthetic-overfit gate**), `lid_xlsr_free` (`1/39` Hinglish — rejected as mandatory gate), while `large-v3-turbo`, `indic-conformer-600m-multilingual`, and `Qwen` GPU runs remain `BLOCKED` (`CUDA: False`, `HF_TOKEN` unset).
+- **Verified Offline-Removal State:**
+  - Cloud Gemini call (`server.ts`) — `VERIFIED IMPLEMENTED` (requires `GEMINI_API_KEY` at runtime).
   - Browser `SpeechRecognition` (`en-US`) — `VERIFIED IMPLEMENTED` (browser-dependent).
-  - `languageDetector.ts` (Spanish keyword/accent regex) — `VERIFIED IMPLEMENTED`.
+  - `offlineLocalEngine.ts` and `languageDetector.ts` — **REMOVED** (`VERIFIED IMPLEMENTED` in Ticket A1).
 
 ---
 
@@ -448,8 +449,10 @@ MedScribeAI/
 │   │   └── soap-note/            # Modular SOAP sections, confidence badge & FHIR modal
 │   ├── data/                     # Curated drug interaction rules & 6 sample scenarios
 │   ├── i18n/                     # EN/ES translation context & locale dictionaries
-│   ├── utils/                    # Drug checker, FHIR converter, legacy offline engine, lang detector
-│   └── __tests__/                # 7 Vitest suites (46 passing tests)
+│   ├── utils/                    # Drug interaction checker & HL7 FHIR R4 converter (offline/langDetector deleted in A1)
+│   └── __tests__/                # 6 Vitest suites on A4.3 baseline (41 tests); 7 suites on backend/frontend worktrees
+├── evaluation/                   # Python ASR benchmark, A4.3 audit, dataset_v2, NER v1 schema & pytest suites
+├── notebooks/                    # Reproducible Colab notebooks (02a, 02b on baseline; 03-06 on work/* branches)
 └── [Historical Governance Docs]  # prd.md, architecture.md, design.md, ui-dna.md,
                                   # project-context.md, rules.md, phases.md,
                                   # dependency-lockbase.md, system-instructions.md,
@@ -465,7 +468,8 @@ Executed and verified on 2026-12-03 (`VERIFIED BY TEST`):
 | Command | Underlying Script | Result |
 |---|---|---|
 | `npm run lint` | `tsc --noEmit` | Passed (0 TypeScript errors) |
-| `npm test` | `vitest run` | Passed (7 test files, 46/46 tests) |
+| `npm test` | `vitest run` | Passed (Baseline `6` files / `41` tests; `work/backend-clinical-platform` `43/43`; `work/frontend-clinical-workflow` `47/47`) |
+| `python -m pytest evaluation/tests` | `pytest` (Python 3.14) | Passed (Baseline `17/17`; `work/asr-model-research` `21/21`; `work/clinical-ie-verifier` `21/21` + `20/20` safety suite; `work/dataset-and-research` `20/20`) |
 | `npm run build` | `vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs` | Passed (`dist/index.html`, `dist/assets/*`, `dist/server.cjs`) |
 
 Runtime commands (documented in `package.json`, not kept running as daemon during audit):

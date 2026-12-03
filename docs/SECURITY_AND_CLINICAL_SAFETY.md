@@ -25,9 +25,11 @@ MedScribeAI is a **clinical documentation assistant**, NOT an autonomous diagnos
    - ICD-10 and CPT suggestions must be **editable**, clearly labelled as **AI suggestions**, and prominently marked **"Verify before billing"**.
    - **Current Defect (`VERIFIED IMPLEMENTED`):** `BillingCodingPanel.tsx` is read-only and has no `"Verify before billing"` warning.
 
+> **Multi-Worktree Remediation Update (2026-12-03):** The defects audited on `feature/developer-a-a1-online-only` below are addressed in independently verified feature branches awaiting coordinator review/integration: `work/backend-clinical-platform` (JWT/bcrypt auth, clinic RBAC, Zod validation, rate limiting, sanitized 500 errors, immutable approved-version SQL trigger, append-only audit logs), `work/frontend-clinical-workflow` (removal of `"Verified"`/`"Physician Approved"`/`localStorage` PHI, `"AI Draft"` status, `"Verify before billing"`, Evidence tab, FHIR `preliminary`/`final` binding & `rx.duration` fix), and `work/clinical-ie-verifier` (20/20 adversarial clinical safety regression suite). Live Neon DB (`DATABASE_URL`), TLS ingress, and formal regulatory sign-off remain pending.
+
 ---
 
-## 2. Current Security Posture Audit (`VERIFIED IMPLEMENTED`)
+## 2. Current Security Posture Audit (`feature/developer-a-a1-online-only` Baseline vs. `work/*` Branches)
 
 Audited directly against `server.ts`, `src/**`, `.env.example`, `.gitignore`, and `SECURITY.md`:
 

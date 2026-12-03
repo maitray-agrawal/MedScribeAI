@@ -63,7 +63,7 @@ describe('Migrations, OpenAPI Contract, Model Registry & Render Deployment Confi
 
   it('verifies render.yaml exists and keeps secrets sync: false', () => {
     const renderYaml = fs.readFileSync(path.join(process.cwd(), 'render.yaml'), 'utf8');
-    expect(renderYaml).toContain('healthCheckPath: /api/v1/health');
+    expect(renderYaml).toContain('healthCheckPath: /api/health');
     expect(renderYaml).toContain('NODE_ENV');
     expect(renderYaml).toContain('sync: false');
   });

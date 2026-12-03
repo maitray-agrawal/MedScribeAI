@@ -1,5 +1,7 @@
 # Locked Dependency Base (dependency-lockbase.md)
 
+> **Canonical Reference:** [PROJECT_BRAIN.md](PROJECT_BRAIN.md) | **Audit Note (2026-12-03):** Verified exact 1-to-1 match with `package.json` (10 `dependencies`, 13 `devDependencies`). Note that `dotenv` is present in `package.json` but not currently imported in `server.ts`, and `jsdom` remains in `devDependencies` even though `vite.config.ts` uses `happy-dom`.
+
 > **Mandatory Rule:** This file is the single source of truth for all installed packages in this repository. Any modification, addition, removal, or version change to `package.json` MUST be reflected in this document and accompanied by a corresponding dated entry in `memory.md` explaining the explicit reason for the change.
 
 ---

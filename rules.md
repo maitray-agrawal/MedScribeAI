@@ -1,5 +1,8 @@
 # Hard Constraints & Operating Rules (rules.md)
 
+> **Canonical Reference (2026-12-03):** See [PROJECT_BRAIN.md](PROJECT_BRAIN.md), [docs/SECURITY_AND_CLINICAL_SAFETY.md](docs/SECURITY_AND_CLINICAL_SAFETY.md), and [docs/DEVELOPMENT_WORKFLOW.md](docs/DEVELOPMENT_WORKFLOW.md).
+> **Audit Note:** While Rule 2 below requires preserving a physician review/approve gate, the current UI (`SOAPNoteHeader.tsx`, `PrintPrescriptionModal.tsx`) prematurely displays `"Verified"` / `"Physician Approved"` without an implemented approval gate — see `CHG-18` in [CHANGES.md](CHANGES.md).
+
 > **Mandatory Rule:** The AI coding assistant (Codex) must NEVER violate the hard constraints defined in this file under any circumstances.
 
 ---

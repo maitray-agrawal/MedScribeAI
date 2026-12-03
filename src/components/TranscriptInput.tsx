@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { SAMPLE_SCENARIOS } from '../data/sampleScenarios';
-import { Mic, MicOff, Upload, Sparkles, Trash2, Play, Pause, AlertCircle, RefreshCw, Cpu, AlertTriangle } from 'lucide-react';
+import { Mic, MicOff, Upload, Sparkles, Trash2, Play, Pause, AlertCircle, RefreshCw, Cpu } from 'lucide-react';
 import { useTranslation } from '../i18n';
-import { isNonEnglishTranscript } from '../utils/languageDetector';
 
 interface TranscriptInputProps {
   transcript: string;
@@ -12,7 +11,6 @@ interface TranscriptInputProps {
   onGenerateSOAP: (audioData?: { base64: string; mimeType: string }) => void;
   isGenerating: boolean;
   selectedScenarioId?: string;
-  isOfflineMode?: boolean;
 }
 
 export const TranscriptInput: React.FC<TranscriptInputProps> = ({
@@ -22,7 +20,6 @@ export const TranscriptInput: React.FC<TranscriptInputProps> = ({
   onGenerateSOAP,
   isGenerating,
   selectedScenarioId,
-  isOfflineMode,
 }) => {
   const { t } = useTranslation();
   const [isRecording, setIsRecording] = useState<boolean>(false);
@@ -270,21 +267,6 @@ export const TranscriptInput: React.FC<TranscriptInputProps> = ({
 
       {/* Main Textarea */}
       <div className="p-5 relative">
-        {/* Offline Mode Non-English Warning Banner */}
-        {isOfflineMode && isNonEnglishTranscript(transcript) && (
-          <div id="offline-non-english-warning" className="mb-4 p-3.5 bg-amber-50 border border-amber-300 rounded-2xl flex items-start space-x-3 text-amber-900 text-xs shadow-xs">
-            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-bold">
-                {t.transcriptInput.offlineLanguageWarningTitle}
-              </p>
-              <p className="mt-0.5 text-amber-800 leading-relaxed">
-                {t.transcriptInput.offlineLanguageWarning}
-              </p>
-            </div>
-          </div>
-        )}
-
         {isGenerating ? (
           <div id="transcript-skeleton-overlay" className="w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 min-h-[220px] flex flex-col justify-between space-y-4 shadow-inner relative overflow-hidden">
             {/* Shimmer effect */}

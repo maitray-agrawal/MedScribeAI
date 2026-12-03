@@ -1,4 +1,7 @@
-# Project Context & Overview (project-context.md)
+# Project Context & Overview (project-context.md) — HISTORICAL REFERENCE
+
+> **Notice (2026-12-03):** Preserved for historical context. Offline local storage (`LEGACY`) and unverified time-saving figures ("40%", "15 minutes down to under 2 minutes") have been reconciled against the approved **ONLINE-ONLY** direction.
+> **Canonical Project Summary:** Read [PROJECT_BRAIN.md](PROJECT_BRAIN.md) and [docs/PRD.md](docs/PRD.md).
 
 ---
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Stethoscope, History, BarChart3, Wifi, Sparkles, Cpu, Globe } from 'lucide-react';
+import { Stethoscope, History, BarChart3, Wifi, Sparkles, Globe } from 'lucide-react';
 import { useTranslation } from '../i18n';
 
 interface HeaderProps {
@@ -9,8 +9,6 @@ interface HeaderProps {
   onNavigateToLanding?: () => void;
   totalEncountersCount: number;
   safetyAlertsCount: number;
-  isOfflineMode?: boolean;
-  onToggleOfflineMode?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -19,8 +17,6 @@ export const Header: React.FC<HeaderProps> = ({
   onSelectSampleScenario,
   onNavigateToLanding,
   totalEncountersCount,
-  isOfflineMode = false,
-  onToggleOfflineMode,
 }) => {
   const { language, setLanguage, t } = useTranslation();
 
@@ -43,30 +39,12 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Center - Status Indicators & Offline Toggle */}
+        {/* Center - Online Status & Safety Guardrails Indicator */}
         <div id="status-section" className="hidden md:flex items-center space-x-3 bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200 text-xs">
-          <button
-            id="btn-toggle-offline-mode"
-            onClick={onToggleOfflineMode}
-            className={`flex items-center space-x-1.5 px-2 py-0.5 rounded-md font-semibold text-[11px] transition-colors ${
-              isOfflineMode
-                ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-            }`}
-            title={isOfflineMode ? t.header.switchToCloud : t.header.switchToOffline}
-          >
-            {isOfflineMode ? (
-              <>
-                <Cpu className="w-3.5 h-3.5 text-amber-700 animate-pulse" />
-                <span>{t.header.offlineActive}</span>
-              </>
-            ) : (
-              <>
-                <Wifi className="w-3.5 h-3.5 text-emerald-700" />
-                <span>{t.header.cloudActive}</span>
-              </>
-            )}
-          </button>
+          <div className="flex items-center space-x-1.5 px-2 py-0.5 rounded-md font-semibold text-[11px] bg-emerald-100 text-emerald-900 border border-emerald-300">
+            <Wifi className="w-3.5 h-3.5 text-emerald-700" />
+            <span>{t.header.cloudActive}</span>
+          </div>
           <span className="text-slate-300">|</span>
           <div className="flex items-center space-x-1 text-slate-600 font-medium">
             <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>

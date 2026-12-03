@@ -1,4 +1,7 @@
-# Project Progress Tracker (todo.md)
+# Project Progress Tracker (todo.md) — HISTORICAL PHASE 0–5 TRACKER
+
+> **Notice (2026-12-03):** Preserved as the historical Phase 0–5 checklist. Note that some items checked here (e.g., Phase 1 removal of `"Gemini 3.6"` / `"Bento"` strings) remain partially present in `App.tsx`, `SOAPNoteView.tsx`, `LandingPage.tsx`, and `src/i18n/locales/`.
+> **Canonical Change Tracker:** Read [CHANGES.md](CHANGES.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 **Last updated:** 2026-07-31
 

@@ -1,4 +1,7 @@
-# Design Direction & Visual Identity (design.md)
+# Design Direction & Visual Identity (design.md) — HISTORICAL REFERENCE
+
+> **Notice (2026-12-03):** Preserved for historical design context. Note that some impact metrics (e.g., "40% consultation time", "12+ minutes saved") are unverified target assumptions, and the current `LandingPage.tsx` uses `₹0/₹199/₹499` rather than `$19/mo`.
+> **Canonical Design Spec:** Read [PROJECT_BRAIN.md](PROJECT_BRAIN.md) and [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).
 
 ---
 

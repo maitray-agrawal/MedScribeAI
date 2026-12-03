@@ -1,4 +1,7 @@
-# Architecture & Data Blueprint (architecture.md)
+# Architecture & Data Blueprint (architecture.md) — HISTORICAL SNAPSHOT
+
+> **Notice (2026-12-03):** This file is preserved as the pre-Phase-2 architectural snapshot (before `SOAPNoteView.tsx` was modularized into `src/components/soap-note/`, before `src/index.css` was tokenized, and before the 7 Vitest suites were added).
+> **Canonical Architecture:** Read [PROJECT_BRAIN.md](PROJECT_BRAIN.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the verified current architecture and the **ONLINE-ONLY** target architecture.
 
 ---
 

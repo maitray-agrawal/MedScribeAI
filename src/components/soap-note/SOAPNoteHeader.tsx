@@ -19,7 +19,6 @@ interface SOAPNoteHeaderProps {
   copiedEHR: boolean;
   isReadingAloud: boolean;
   documentationConfidence?: DocumentationConfidence;
-  isOfflineMode?: boolean;
   onEdit: () => void;
   onSaveEdits: () => void;
   onCancelEdits: () => void;
@@ -35,7 +34,6 @@ export const SOAPNoteHeader: React.FC<SOAPNoteHeaderProps> = ({
   copiedEHR,
   isReadingAloud,
   documentationConfidence,
-  isOfflineMode = false,
   onEdit,
   onSaveEdits,
   onCancelEdits,
@@ -59,11 +57,6 @@ export const SOAPNoteHeader: React.FC<SOAPNoteHeaderProps> = ({
             <span className="badge-success">
               {t.soapView.verifiedBadge}
             </span>
-            {isOfflineMode && (
-              <span id="badge-offline-engine" className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-900 border border-amber-300">
-                {t.soapView.offlineBadge}
-              </span>
-            )}
             {overallScore !== undefined && (
               <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${
                 overallScore >= 85

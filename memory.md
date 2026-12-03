@@ -250,8 +250,20 @@ Initial deep-dive audit of the existing MedScribe Lite codebase and setup of the
   - `npm test` (`vitest run`): **Passed all 46 tests across 7 test suites**.
   - `npm run build` (`vite build` + `esbuild`): **Production build succeeded cleanly**.
 
+---
 
+## Session Log: 2026-12-03 — Phase 0 Project Brain, Change Register & Documentation Reconciliation (Developer A)
 
-
-
-
+### Summary of Work
+- **Full Repository Reconnaissance**: Audited checked-out codebase (`server.ts`, `src/**`, `package.json`, `.github/workflows/ci.yml`, and all historical root docs). Confirmed `npm run lint` (0 errors), `npm test` (7 suites, 46/46 tests passing), and `npm run build` pass without modifying application code.
+- **Canonical Project Brain & Change Register Created**:
+  - Created `PROJECT_BRAIN.md` at repository root covering executive summary, product vision, current vs. proposed architecture matrix, user roles, clinical safety invariants, AI model strategy, two-developer responsibility split, verified commands, and glossary.
+  - Created `CHANGES.md` at repository root with a 32-item current-to-target register (`CHG-01` through `CHG-32`) reconciling current `medscribe-lite` code with the approved **ONLINE-ONLY** target direction.
+- **Supporting `docs/` Suite Created (11 Documents)**:
+  - `docs/PRD.md`, `docs/ARCHITECTURE.md` (7 Mermaid diagrams across Current, Target, Data Flow, AI Pipeline, Approval Lifecycle, Deployment), `docs/DESIGN_SYSTEM.md`, `docs/AI_MODEL_REGISTRY.md`, `docs/API_CONTRACTS.md`, `docs/DATA_MODEL.md`, `docs/SECURITY_AND_CLINICAL_SAFETY.md`, `docs/DEVELOPMENT_WORKFLOW.md`, `docs/DEPLOYMENT_PLAN.md`, `docs/ROADMAP.md`, and `docs/DECISIONS_AND_OPEN_QUESTIONS.md`.
+- **Historical Root Docs Reconciled (Non-Destructive)**:
+  - Updated `README.md` with accurate feature inventory (6 sample scenarios), `LEGACY` markers for offline mode/`localStorage`, and canonical links.
+  - Added reconciliation notices and canonical links to `prd.md`, `architecture.md`, `design.md`, `project-context.md`, `ui-dna.md`, `phases.md`, `todo.md`, `rules.md`, `dependency-lockbase.md`, `CHANGELOG.md`, and `SECURITY.md` without deleting historical records.
+- **Blockers / Findings Noted**:
+  - Workspace has no `.git` directory (`MedScribeAI-main` extracted archive), `gh` is not authenticated, and `git ls-remote` hit `SEC_E_UNTRUSTED_ROOT`, so Git commit & push must be executed from an authenticated clone.
+  - The 9 Colab notebooks (`01`–`08`) and Google Drive checkpoints are not present in this repository (`NOT INSPECTED`).

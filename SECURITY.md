@@ -19,7 +19,9 @@ Security is paramount for clinical software. If you discover a security vulnerab
 
 ---
 
-## Last Security Review: 2026-07-31
+## Last Security Review: 2026-07-31 (Reconciled 2026-12-03)
+
+> **Reconciliation Note (2026-12-03):** See [docs/SECURITY_AND_CLINICAL_SAFETY.md](docs/SECURITY_AND_CLINICAL_SAFETY.md) and [CHANGES.md](CHANGES.md) for the full online-only security gap register (including missing auth/RBAC, missing Zod request validation, and `server.ts` line 218 currently returning `details: err?.message` in HTTP 500 responses).
 
 ### Audit Findings & Security Posture
 - **Dependency Audit (`npm audit`)**: Clean — 0 high or critical vulnerabilities identified in installed packages.

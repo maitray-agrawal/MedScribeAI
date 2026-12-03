@@ -1,0 +1,1582 @@
+{
+  "ticket": "A4.4",
+  "environment": {
+    "timestamp_utc": "2026-12-03T18:25:39.197317+00:00",
+    "python_version": "3.14.3",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "torch_installed": false,
+    "cuda_available": false,
+    "gpu_name": null,
+    "gpu_vram_gb": null,
+    "hf_token_present": false,
+    "faster_whisper_installed": false,
+    "transformers_installed": true,
+    "psutil_installed": false
+  },
+  "candidates": [
+    {
+      "model_id": "Systran/faster-whisper-small",
+      "status": "EVALUATED",
+      "blocked_reason": null,
+      "evaluation_source": "evaluation/fixtures/a4_2_predictions_snapshot.jsonl",
+      "peak_memory": {
+        "process_rss_mb": 2736.27,
+        "python_tracemalloc_peak_mb": null,
+        "peak_cuda_vram_mb": null
+      },
+      "overall_pooled": {
+        "evaluated_count": 64,
+        "text_metrics": {
+          "strict": {
+            "wer_edits": 421,
+            "wer_ref_words": 633,
+            "wer": 0.665086887835703,
+            "cer_edits": 1246,
+            "cer_ref_chars": 2854,
+            "cer": 0.4365802382620883
+          },
+          "normalized": {
+            "wer_edits": 368,
+            "wer_ref_words": 663,
+            "wer": 0.555052790346908,
+            "cer_edits": 1073,
+            "cer_ref_chars": 2842,
+            "cer": 0.37755102040816324
+          },
+          "script_aware": {
+            "wer_edits": 302,
+            "wer_ref_words": 663,
+            "wer": 0.4555052790346908,
+            "cer_edits": 663,
+            "cer_ref_chars": 2967,
+            "cer": 0.22345803842264914
+          }
+        },
+        "clinical_slots": {
+          "medication_normalized": {
+            "medication_exact_hits": 14,
+            "medication_exact_total": 31,
+            "medication_exact_accuracy": 0.45161290322580644,
+            "medication_exact_error_rate": 0.5483870967741935
+          },
+          "medication_script_aware": {
+            "medication_exact_hits": 14,
+            "medication_exact_total": 31,
+            "medication_exact_accuracy": 0.45161290322580644,
+            "medication_exact_error_rate": 0.5483870967741935
+          },
+          "dosage_unit_normalized": {
+            "dosage_unit_exact_hits": 15,
+            "dosage_unit_exact_total": 26,
+            "dosage_unit_exact_accuracy": 0.5769230769230769,
+            "dosage_unit_exact_error_rate": 0.4230769230769231
+          },
+          "dosage_unit_script_aware": {
+            "dosage_unit_exact_hits": 15,
+            "dosage_unit_exact_total": 26,
+            "dosage_unit_exact_accuracy": 0.5769230769230769,
+            "dosage_unit_exact_error_rate": 0.4230769230769231
+          },
+          "vital_sign_normalized": {
+            "vital_exact_hits": 10,
+            "vital_exact_total": 25,
+            "vital_exact_accuracy": 0.4,
+            "vital_exact_error_rate": 0.6
+          },
+          "negation": {
+            "manifest_strict": {
+              "negation_preservation_hits": 9,
+              "negation_preservation_total": 18,
+              "negation_preservation_accuracy": 0.5,
+              "negation_preservation_error_rate": 0.5
+            },
+            "manifest_normalized": {
+              "negation_preservation_hits": 9,
+              "negation_preservation_total": 18,
+              "negation_preservation_accuracy": 0.5,
+              "negation_preservation_error_rate": 0.5
+            },
+            "manifest_script_aware": {
+              "negation_preservation_hits": 10,
+              "negation_preservation_total": 18,
+              "negation_preservation_accuracy": 0.5555555555555556,
+              "negation_preservation_error_rate": 0.4444444444444444
+            },
+            "audited_clauses_normalized": {
+              "negation_preservation_hits": 11,
+              "negation_preservation_total": 25,
+              "negation_preservation_accuracy": 0.44,
+              "negation_preservation_error_rate": 0.56
+            },
+            "audited_clauses_script_aware": {
+              "negation_preservation_hits": 18,
+              "negation_preservation_total": 25,
+              "negation_preservation_accuracy": 0.72,
+              "negation_preservation_error_rate": 0.28
+            }
+          },
+          "entity_prf_manifest": {
+            "strict": {
+              "tp": 37,
+              "fp": 9,
+              "fn": 62,
+              "precision": 0.8043478260869565,
+              "recall": 0.37373737373737376,
+              "f1": 0.5103448275862069
+            },
+            "normalized": {
+              "tp": 54,
+              "fp": 2,
+              "fn": 45,
+              "precision": 0.9642857142857143,
+              "recall": 0.5454545454545454,
+              "f1": 0.6967741935483871
+            },
+            "script_aware": {
+              "tp": 54,
+              "fp": 2,
+              "fn": 45,
+              "precision": 0.9642857142857143,
+              "recall": 0.5454545454545454,
+              "f1": 0.6967741935483871
+            }
+          }
+        },
+        "script_diagnostics": {
+          "script_mismatch_count": 16,
+          "script_mismatch_rate": 0.25,
+          "unexpected_foreign_script_count": 2
+        },
+        "quality_detectors": {
+          "foreign_script_count": 2,
+          "foreign_script_rate": 0.03125,
+          "repetition_count": 2,
+          "repetition_rate": 0.03125,
+          "empty_count": 0,
+          "empty_rate": 0.0,
+          "long_inference_count": 6,
+          "long_inference_rate": 0.09375,
+          "suspicious_dosage_count": 8,
+          "suspicious_dosage_rate": 0.125,
+          "language_script_mismatch_count": 10,
+          "language_script_mismatch_rate": 0.15625,
+          "manual_review_required_count": 23,
+          "manual_review_required_rate": 0.359375
+        },
+        "latency": {
+          "total_audio_seconds": 370.8,
+          "total_inference_seconds": 1390.777,
+          "mean_latency_seconds": 21.7309,
+          "p95_latency_seconds": 51.3551,
+          "real_time_factor": 3.7507
+        }
+      },
+      "per_language": {
+        "en": {
+          "evaluated_count": 16,
+          "text_metrics": {
+            "strict": {
+              "wer_edits": 21,
+              "wer_ref_words": 157,
+              "wer": 0.1337579617834395,
+              "cer_edits": 32,
+              "cer_ref_chars": 787,
+              "cer": 0.04066073697585769
+            },
+            "normalized": {
+              "wer_edits": 11,
+              "wer_ref_words": 165,
+              "wer": 0.06666666666666667,
+              "cer_edits": 6,
+              "cer_ref_chars": 778,
+              "cer": 0.007712082262210797
+            },
+            "script_aware": {
+              "wer_edits": 11,
+              "wer_ref_words": 165,
+              "wer": 0.06666666666666667,
+              "cer_edits": 6,
+              "cer_ref_chars": 776,
+              "cer": 0.007731958762886598
+            }
+          },
+          "clinical_slots": {
+            "medication_normalized": {
+              "medication_exact_hits": 6,
+              "medication_exact_total": 9,
+              "medication_exact_accuracy": 0.6666666666666666,
+              "medication_exact_error_rate": 0.3333333333333333
+            },
+            "medication_script_aware": {
+              "medication_exact_hits": 6,
+              "medication_exact_total": 9,
+              "medication_exact_accuracy": 0.6666666666666666,
+              "medication_exact_error_rate": 0.3333333333333333
+            },
+            "dosage_unit_normalized": {
+              "dosage_unit_exact_hits": 7,
+              "dosage_unit_exact_total": 7,
+              "dosage_unit_exact_accuracy": 1.0,
+              "dosage_unit_exact_error_rate": 0.0
+            },
+            "dosage_unit_script_aware": {
+              "dosage_unit_exact_hits": 7,
+              "dosage_unit_exact_total": 7,
+              "dosage_unit_exact_accuracy": 1.0,
+              "dosage_unit_exact_error_rate": 0.0
+            },
+            "vital_sign_normalized": {
+              "vital_exact_hits": 5,
+              "vital_exact_total": 7,
+              "vital_exact_accuracy": 0.7142857142857143,
+              "vital_exact_error_rate": 0.2857142857142857
+            },
+            "negation": {
+              "manifest_strict": {
+                "negation_preservation_hits": 5,
+                "negation_preservation_total": 5,
+                "negation_preservation_accuracy": 1.0,
+                "negation_preservation_error_rate": 0.0
+              },
+              "manifest_normalized": {
+                "negation_preservation_hits": 5,
+                "negation_preservation_total": 5,
+                "negation_preservation_accuracy": 1.0,
+                "negation_preservation_error_rate": 0.0
+              },
+              "manifest_script_aware": {
+                "negation_preservation_hits": 5,
+                "negation_preservation_total": 5,
+                "negation_preservation_accuracy": 1.0,
+                "negation_preservation_error_rate": 0.0
+              },
+              "audited_clauses_normalized": {
+                "negation_preservation_hits": 7,
+                "negation_preservation_total": 8,
+                "negation_preservation_accuracy": 0.875,
+                "negation_preservation_error_rate": 0.125
+              },
+              "audited_clauses_script_aware": {
+                "negation_preservation_hits": 7,
+                "negation_preservation_total": 8,
+                "negation_preservation_accuracy": 0.875,
+                "negation_preservation_error_rate": 0.125
+              }
+            },
+            "entity_prf_manifest": {
+              "strict": {
+                "tp": 26,
+                "fp": 2,
+                "fn": 10,
+                "precision": 0.9285714285714286,
+                "recall": 0.7222222222222222,
+                "f1": 0.8125
+              },
+              "normalized": {
+                "tp": 31,
+                "fp": 0,
+                "fn": 5,
+                "precision": 1.0,
+                "recall": 0.8611111111111112,
+                "f1": 0.9253731343283582
+              },
+              "script_aware": {
+                "tp": 31,
+                "fp": 0,
+                "fn": 5,
+                "precision": 1.0,
+                "recall": 0.8611111111111112,
+                "f1": 0.9253731343283582
+              }
+            }
+          },
+          "script_diagnostics": {
+            "script_mismatch_count": 0,
+            "script_mismatch_rate": 0.0,
+            "unexpected_foreign_script_count": 0
+          },
+          "quality_detectors": {
+            "foreign_script_count": 0,
+            "foreign_script_rate": 0.0,
+            "repetition_count": 0,
+            "repetition_rate": 0.0,
+            "empty_count": 0,
+            "empty_rate": 0.0,
+            "long_inference_count": 1,
+            "long_inference_rate": 0.0625,
+            "suspicious_dosage_count": 1,
+            "suspicious_dosage_rate": 0.0625,
+            "language_script_mismatch_count": 0,
+            "language_script_mismatch_rate": 0.0,
+            "manual_review_required_count": 2,
+            "manual_review_required_rate": 0.125
+          },
+          "latency": {
+            "total_audio_seconds": 87.96,
+            "total_inference_seconds": 297.073,
+            "mean_latency_seconds": 18.567,
+            "p95_latency_seconds": 28.3345,
+            "real_time_factor": 3.3774
+          }
+        },
+        "hi": {
+          "evaluated_count": 16,
+          "text_metrics": {
+            "strict": {
+              "wer_edits": 102,
+              "wer_ref_words": 175,
+              "wer": 0.5828571428571429,
+              "cer_edits": 268,
+              "cer_ref_chars": 659,
+              "cer": 0.40667678300455234
+            },
+            "normalized": {
+              "wer_edits": 82,
+              "wer_ref_words": 182,
+              "wer": 0.45054945054945056,
+              "cer_edits": 189,
+              "cer_ref_chars": 654,
+              "cer": 0.2889908256880734
+            },
+            "script_aware": {
+              "wer_edits": 79,
+              "wer_ref_words": 182,
+              "wer": 0.4340659340659341,
+              "cer_edits": 182,
+              "cer_ref_chars": 728,
+              "cer": 0.25
+            }
+          },
+          "clinical_slots": {
+            "medication_normalized": {
+              "medication_exact_hits": 2,
+              "medication_exact_total": 8,
+              "medication_exact_accuracy": 0.25,
+              "medication_exact_error_rate": 0.75
+            },
+            "medication_script_aware": {
+              "medication_exact_hits": 2,
+              "medication_exact_total": 8,
+              "medication_exact_accuracy": 0.25,
+              "medication_exact_error_rate": 0.75
+            },
+            "dosage_unit_normalized": {
+              "dosage_unit_exact_hits": 3,
+              "dosage_unit_exact_total": 6,
+              "dosage_unit_exact_accuracy": 0.5,
+              "dosage_unit_exact_error_rate": 0.5
+            },
+            "dosage_unit_script_aware": {
+              "dosage_unit_exact_hits": 3,
+              "dosage_unit_exact_total": 6,
+              "dosage_unit_exact_accuracy": 0.5,
+              "dosage_unit_exact_error_rate": 0.5
+            },
+            "vital_sign_normalized": {
+              "vital_exact_hits": 0,
+              "vital_exact_total": 6,
+              "vital_exact_accuracy": 0.0,
+              "vital_exact_error_rate": 1.0
+            },
+            "negation": {
+              "manifest_strict": {
+                "negation_preservation_hits": 2,
+                "negation_preservation_total": 4,
+                "negation_preservation_accuracy": 0.5,
+                "negation_preservation_error_rate": 0.5
+              },
+              "manifest_normalized": {
+                "negation_preservation_hits": 2,
+                "negation_preservation_total": 4,
+                "negation_preservation_accuracy": 0.5,
+                "negation_preservation_error_rate": 0.5
+              },
+              "manifest_script_aware": {
+                "negation_preservation_hits": 2,
+                "negation_preservation_total": 4,
+                "negation_preservation_accuracy": 0.5,
+                "negation_preservation_error_rate": 0.5
+              },
+              "audited_clauses_normalized": {
+                "negation_preservation_hits": 2,
+                "negation_preservation_total": 6,
+                "negation_preservation_accuracy": 0.3333333333333333,
+                "negation_preservation_error_rate": 0.6666666666666666
+              },
+              "audited_clauses_script_aware": {
+                "negation_preservation_hits": 5,
+                "negation_preservation_total": 6,
+                "negation_preservation_accuracy": 0.8333333333333334,
+                "negation_preservation_error_rate": 0.16666666666666666
+              }
+            },
+            "entity_prf_manifest": {
+              "strict": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 11,
+                "precision": null,
+                "recall": 0.0,
+                "f1": 0.0
+              },
+              "normalized": {
+                "tp": 3,
+                "fp": 0,
+                "fn": 8,
+                "precision": 1.0,
+                "recall": 0.2727272727272727,
+                "f1": 0.42857142857142855
+              },
+              "script_aware": {
+                "tp": 3,
+                "fp": 0,
+                "fn": 8,
+                "precision": 1.0,
+                "recall": 0.2727272727272727,
+                "f1": 0.42857142857142855
+              }
+            }
+          },
+          "script_diagnostics": {
+            "script_mismatch_count": 1,
+            "script_mismatch_rate": 0.0625,
+            "unexpected_foreign_script_count": 1
+          },
+          "quality_detectors": {
+            "foreign_script_count": 1,
+            "foreign_script_rate": 0.0625,
+            "repetition_count": 0,
+            "repetition_rate": 0.0,
+            "empty_count": 0,
+            "empty_rate": 0.0,
+            "long_inference_count": 0,
+            "long_inference_rate": 0.0,
+            "suspicious_dosage_count": 5,
+            "suspicious_dosage_rate": 0.3125,
+            "language_script_mismatch_count": 1,
+            "language_script_mismatch_rate": 0.0625,
+            "manual_review_required_count": 6,
+            "manual_review_required_rate": 0.375
+          },
+          "latency": {
+            "total_audio_seconds": 93.624,
+            "total_inference_seconds": 199.923,
+            "mean_latency_seconds": 12.4952,
+            "p95_latency_seconds": 13.8784,
+            "real_time_factor": 2.1354
+          }
+        },
+        "mr": {
+          "evaluated_count": 16,
+          "text_metrics": {
+            "strict": {
+              "wer_edits": 148,
+              "wer_ref_words": 125,
+              "wer": 1.184,
+              "cer_edits": 341,
+              "cer_ref_chars": 623,
+              "cer": 0.5473515248796148
+            },
+            "normalized": {
+              "wer_edits": 142,
+              "wer_ref_words": 132,
+              "wer": 1.0757575757575757,
+              "cer_edits": 297,
+              "cer_ref_chars": 622,
+              "cer": 0.477491961414791
+            },
+            "script_aware": {
+              "wer_edits": 129,
+              "wer_ref_words": 132,
+              "wer": 0.9772727272727273,
+              "cer_edits": 256,
+              "cer_ref_chars": 682,
+              "cer": 0.375366568914956
+            }
+          },
+          "clinical_slots": {
+            "medication_normalized": {
+              "medication_exact_hits": 2,
+              "medication_exact_total": 7,
+              "medication_exact_accuracy": 0.2857142857142857,
+              "medication_exact_error_rate": 0.7142857142857143
+            },
+            "medication_script_aware": {
+              "medication_exact_hits": 2,
+              "medication_exact_total": 7,
+              "medication_exact_accuracy": 0.2857142857142857,
+              "medication_exact_error_rate": 0.7142857142857143
+            },
+            "dosage_unit_normalized": {
+              "dosage_unit_exact_hits": 1,
+              "dosage_unit_exact_total": 6,
+              "dosage_unit_exact_accuracy": 0.16666666666666666,
+              "dosage_unit_exact_error_rate": 0.8333333333333334
+            },
+            "dosage_unit_script_aware": {
+              "dosage_unit_exact_hits": 1,
+              "dosage_unit_exact_total": 6,
+              "dosage_unit_exact_accuracy": 0.16666666666666666,
+              "dosage_unit_exact_error_rate": 0.8333333333333334
+            },
+            "vital_sign_normalized": {
+              "vital_exact_hits": 0,
+              "vital_exact_total": 6,
+              "vital_exact_accuracy": 0.0,
+              "vital_exact_error_rate": 1.0
+            },
+            "negation": {
+              "manifest_strict": {
+                "negation_preservation_hits": 2,
+                "negation_preservation_total": 4,
+                "negation_preservation_accuracy": 0.5,
+                "negation_preservation_error_rate": 0.5
+              },
+              "manifest_normalized": {
+                "negation_preservation_hits": 2,
+                "negation_preservation_total": 4,
+                "negation_preservation_accuracy": 0.5,
+                "negation_preservation_error_rate": 0.5
+              },
+              "manifest_script_aware": {
+                "negation_preservation_hits": 2,
+                "negation_preservation_total": 4,
+                "negation_preservation_accuracy": 0.5,
+                "negation_preservation_error_rate": 0.5
+              },
+              "audited_clauses_normalized": {
+                "negation_preservation_hits": 2,
+                "negation_preservation_total": 6,
+                "negation_preservation_accuracy": 0.3333333333333333,
+                "negation_preservation_error_rate": 0.6666666666666666
+              },
+              "audited_clauses_script_aware": {
+                "negation_preservation_hits": 3,
+                "negation_preservation_total": 6,
+                "negation_preservation_accuracy": 0.5,
+                "negation_preservation_error_rate": 0.5
+              }
+            },
+            "entity_prf_manifest": {
+              "strict": {
+                "tp": 0,
+                "fp": 2,
+                "fn": 12,
+                "precision": 0.0,
+                "recall": 0.0,
+                "f1": 0.0
+              },
+              "normalized": {
+                "tp": 1,
+                "fp": 2,
+                "fn": 11,
+                "precision": 0.3333333333333333,
+                "recall": 0.08333333333333333,
+                "f1": 0.13333333333333333
+              },
+              "script_aware": {
+                "tp": 1,
+                "fp": 2,
+                "fn": 11,
+                "precision": 0.3333333333333333,
+                "recall": 0.08333333333333333,
+                "f1": 0.13333333333333333
+              }
+            }
+          },
+          "script_diagnostics": {
+            "script_mismatch_count": 1,
+            "script_mismatch_rate": 0.0625,
+            "unexpected_foreign_script_count": 1
+          },
+          "quality_detectors": {
+            "foreign_script_count": 1,
+            "foreign_script_rate": 0.0625,
+            "repetition_count": 1,
+            "repetition_rate": 0.0625,
+            "empty_count": 0,
+            "empty_rate": 0.0,
+            "long_inference_count": 2,
+            "long_inference_rate": 0.125,
+            "suspicious_dosage_count": 1,
+            "suspicious_dosage_rate": 0.0625,
+            "language_script_mismatch_count": 9,
+            "language_script_mismatch_rate": 0.5625,
+            "manual_review_required_count": 11,
+            "manual_review_required_rate": 0.6875
+          },
+          "latency": {
+            "total_audio_seconds": 85.944,
+            "total_inference_seconds": 447.496,
+            "mean_latency_seconds": 27.9685,
+            "p95_latency_seconds": 127.6445,
+            "real_time_factor": 5.2068
+          }
+        },
+        "hi-en": {
+          "evaluated_count": 16,
+          "text_metrics": {
+            "strict": {
+              "wer_edits": 150,
+              "wer_ref_words": 176,
+              "wer": 0.8522727272727273,
+              "cer_edits": 605,
+              "cer_ref_chars": 785,
+              "cer": 0.7707006369426752
+            },
+            "normalized": {
+              "wer_edits": 133,
+              "wer_ref_words": 184,
+              "wer": 0.7228260869565217,
+              "cer_edits": 581,
+              "cer_ref_chars": 788,
+              "cer": 0.7373096446700508
+            },
+            "script_aware": {
+              "wer_edits": 83,
+              "wer_ref_words": 184,
+              "wer": 0.45108695652173914,
+              "cer_edits": 219,
+              "cer_ref_chars": 781,
+              "cer": 0.28040973111395645
+            }
+          },
+          "clinical_slots": {
+            "medication_normalized": {
+              "medication_exact_hits": 4,
+              "medication_exact_total": 7,
+              "medication_exact_accuracy": 0.5714285714285714,
+              "medication_exact_error_rate": 0.42857142857142855
+            },
+            "medication_script_aware": {
+              "medication_exact_hits": 4,
+              "medication_exact_total": 7,
+              "medication_exact_accuracy": 0.5714285714285714,
+              "medication_exact_error_rate": 0.42857142857142855
+            },
+            "dosage_unit_normalized": {
+              "dosage_unit_exact_hits": 4,
+              "dosage_unit_exact_total": 7,
+              "dosage_unit_exact_accuracy": 0.5714285714285714,
+              "dosage_unit_exact_error_rate": 0.42857142857142855
+            },
+            "dosage_unit_script_aware": {
+              "dosage_unit_exact_hits": 4,
+              "dosage_unit_exact_total": 7,
+              "dosage_unit_exact_accuracy": 0.5714285714285714,
+              "dosage_unit_exact_error_rate": 0.42857142857142855
+            },
+            "vital_sign_normalized": {
+              "vital_exact_hits": 5,
+              "vital_exact_total": 6,
+              "vital_exact_accuracy": 0.8333333333333334,
+              "vital_exact_error_rate": 0.16666666666666666
+            },
+            "negation": {
+              "manifest_strict": {
+                "negation_preservation_hits": 0,
+                "negation_preservation_total": 5,
+                "negation_preservation_accuracy": 0.0,
+                "negation_preservation_error_rate": 1.0
+              },
+              "manifest_normalized": {
+                "negation_preservation_hits": 0,
+                "negation_preservation_total": 5,
+                "negation_preservation_accuracy": 0.0,
+                "negation_preservation_error_rate": 1.0
+              },
+              "manifest_script_aware": {
+                "negation_preservation_hits": 1,
+                "negation_preservation_total": 5,
+                "negation_preservation_accuracy": 0.2,
+                "negation_preservation_error_rate": 0.8
+              },
+              "audited_clauses_normalized": {
+                "negation_preservation_hits": 0,
+                "negation_preservation_total": 5,
+                "negation_preservation_accuracy": 0.0,
+                "negation_preservation_error_rate": 1.0
+              },
+              "audited_clauses_script_aware": {
+                "negation_preservation_hits": 3,
+                "negation_preservation_total": 5,
+                "negation_preservation_accuracy": 0.6,
+                "negation_preservation_error_rate": 0.4
+              }
+            },
+            "entity_prf_manifest": {
+              "strict": {
+                "tp": 11,
+                "fp": 5,
+                "fn": 29,
+                "precision": 0.6875,
+                "recall": 0.275,
+                "f1": 0.39285714285714285
+              },
+              "normalized": {
+                "tp": 19,
+                "fp": 0,
+                "fn": 21,
+                "precision": 1.0,
+                "recall": 0.475,
+                "f1": 0.6440677966101694
+              },
+              "script_aware": {
+                "tp": 19,
+                "fp": 0,
+                "fn": 21,
+                "precision": 1.0,
+                "recall": 0.475,
+                "f1": 0.6440677966101694
+              }
+            }
+          },
+          "script_diagnostics": {
+            "script_mismatch_count": 14,
+            "script_mismatch_rate": 0.875,
+            "unexpected_foreign_script_count": 0
+          },
+          "quality_detectors": {
+            "foreign_script_count": 0,
+            "foreign_script_rate": 0.0,
+            "repetition_count": 1,
+            "repetition_rate": 0.0625,
+            "empty_count": 0,
+            "empty_rate": 0.0,
+            "long_inference_count": 3,
+            "long_inference_rate": 0.1875,
+            "suspicious_dosage_count": 1,
+            "suspicious_dosage_rate": 0.0625,
+            "language_script_mismatch_count": 0,
+            "language_script_mismatch_rate": 0.0,
+            "manual_review_required_count": 4,
+            "manual_review_required_rate": 0.25
+          },
+          "latency": {
+            "total_audio_seconds": 103.272,
+            "total_inference_seconds": 446.285,
+            "mean_latency_seconds": 27.8928,
+            "p95_latency_seconds": 69.4036,
+            "real_time_factor": 4.3215
+          }
+        }
+      },
+      "macro_average": {
+        "strict_wer": 0.6882219579783274,
+        "normalized_wer": 0.5789499449825537,
+        "script_aware_wer": 0.4822730711317668,
+        "strict_cer": 0.441347420450675,
+        "normalized_cer": 0.3778761285087815,
+        "script_aware_cer": 0.22837706469794977
+      },
+      "skipped_or_failed_count": 0,
+      "skipped_or_failed": []
+    },
+    {
+      "model_id": "faster-whisper-large-v3-turbo",
+      "status": "BLOCKED",
+      "blocked_reason": "CUDA GPU unavailable for faster-whisper-large-v3-turbo and held-out audio files are not present locally",
+      "evaluation_source": null,
+      "peak_memory": {
+        "process_rss_mb": null,
+        "python_tracemalloc_peak_mb": null,
+        "peak_cuda_vram_mb": null
+      },
+      "overall_pooled": null,
+      "per_language": {},
+      "macro_average": {},
+      "skipped_or_failed_count": 0,
+      "skipped_or_failed": []
+    },
+    {
+      "model_id": "faster-whisper-medium",
+      "status": "BLOCKED",
+      "blocked_reason": "CUDA GPU unavailable for faster-whisper-medium and held-out audio files are not present locally",
+      "evaluation_source": null,
+      "peak_memory": {
+        "process_rss_mb": null,
+        "python_tracemalloc_peak_mb": null,
+        "peak_cuda_vram_mb": null
+      },
+      "overall_pooled": null,
+      "per_language": {},
+      "macro_average": {},
+      "skipped_or_failed_count": 0,
+      "skipped_or_failed": []
+    },
+    {
+      "model_id": "ai4bharat/indic-conformer-600m-multilingual",
+      "status": "BLOCKED",
+      "blocked_reason": "HF_TOKEN absent for gated repo ai4bharat/indic-conformer-600m-multilingual and held-out audio files are not present locally",
+      "evaluation_source": null,
+      "peak_memory": {
+        "process_rss_mb": null,
+        "python_tracemalloc_peak_mb": null,
+        "peak_cuda_vram_mb": null
+      },
+      "overall_pooled": null,
+      "per_language": {},
+      "macro_average": {},
+      "skipped_or_failed_count": 0,
+      "skipped_or_failed": []
+    },
+    {
+      "model_id": "vaidhya_asr/whisper_ct2_int8",
+      "status": "EVALUATED",
+      "blocked_reason": null,
+      "evaluation_source": "evaluation/fixtures/a4_4_vaidhya_ct2_predictions_snapshot.jsonl",
+      "peak_memory": {
+        "process_rss_mb": 4114.7,
+        "python_tracemalloc_peak_mb": null,
+        "peak_cuda_vram_mb": null
+      },
+      "overall_pooled": {
+        "evaluated_count": 64,
+        "text_metrics": {
+          "strict": {
+            "wer_edits": 344,
+            "wer_ref_words": 633,
+            "wer": 0.5434439178515008,
+            "cer_edits": 1187,
+            "cer_ref_chars": 2854,
+            "cer": 0.4159074982480729
+          },
+          "normalized": {
+            "wer_edits": 286,
+            "wer_ref_words": 663,
+            "wer": 0.43137254901960786,
+            "cer_edits": 982,
+            "cer_ref_chars": 2842,
+            "cer": 0.34553131597466574
+          },
+          "script_aware": {
+            "wer_edits": 211,
+            "wer_ref_words": 663,
+            "wer": 0.31825037707390647,
+            "cer_edits": 468,
+            "cer_ref_chars": 2967,
+            "cer": 0.1577350859453994
+          }
+        },
+        "clinical_slots": {
+          "medication_normalized": {
+            "medication_exact_hits": 15,
+            "medication_exact_total": 31,
+            "medication_exact_accuracy": 0.4838709677419355,
+            "medication_exact_error_rate": 0.5161290322580645
+          },
+          "medication_script_aware": {
+            "medication_exact_hits": 16,
+            "medication_exact_total": 31,
+            "medication_exact_accuracy": 0.5161290322580645,
+            "medication_exact_error_rate": 0.4838709677419355
+          },
+          "dosage_unit_normalized": {
+            "dosage_unit_exact_hits": 22,
+            "dosage_unit_exact_total": 26,
+            "dosage_unit_exact_accuracy": 0.8461538461538461,
+            "dosage_unit_exact_error_rate": 0.15384615384615385
+          },
+          "dosage_unit_script_aware": {
+            "dosage_unit_exact_hits": 22,
+            "dosage_unit_exact_total": 26,
+            "dosage_unit_exact_accuracy": 0.8461538461538461,
+            "dosage_unit_exact_error_rate": 0.15384615384615385
+          },
+          "vital_sign_normalized": {
+            "vital_exact_hits": 5,
+            "vital_exact_total": 25,
+            "vital_exact_accuracy": 0.2,
+            "vital_exact_error_rate": 0.8
+          },
+          "negation": {
+            "manifest_strict": {
+              "negation_preservation_hits": 9,
+              "negation_preservation_total": 18,
+              "negation_preservation_accuracy": 0.5,
+              "negation_preservation_error_rate": 0.5
+            },
+            "manifest_normalized": {
+              "negation_preservation_hits": 9,
+              "negation_preservation_total": 18,
+              "negation_preservation_accuracy": 0.5,
+              "negation_preservation_error_rate": 0.5
+            },
+            "manifest_script_aware": {
+              "negation_preservation_hits": 11,
+              "negation_preservation_total": 18,
+              "negation_preservation_accuracy": 0.6111111111111112,
+              "negation_preservation_error_rate": 0.3888888888888889
+            },
+            "audited_clauses_normalized": {
+              "negation_preservation_hits": 15,
+              "negation_preservation_total": 25,
+              "negation_preservation_accuracy": 0.6,
+              "negation_preservation_error_rate": 0.4
+            },
+            "audited_clauses_script_aware": {
+              "negation_preservation_hits": 19,
+              "negation_preservation_total": 25,
+              "negation_preservation_accuracy": 0.76,
+              "negation_preservation_error_rate": 0.24
+            }
+          },
+          "entity_prf_manifest": {
+            "strict": {
+              "tp": 29,
+              "fp": 3,
+              "fn": 70,
+              "precision": 0.90625,
+              "recall": 0.29292929292929293,
+              "f1": 0.44274809160305345
+            },
+            "normalized": {
+              "tp": 46,
+              "fp": 2,
+              "fn": 53,
+              "precision": 0.9583333333333334,
+              "recall": 0.46464646464646464,
+              "f1": 0.6258503401360545
+            },
+            "script_aware": {
+              "tp": 46,
+              "fp": 2,
+              "fn": 53,
+              "precision": 0.9583333333333334,
+              "recall": 0.46464646464646464,
+              "f1": 0.6258503401360545
+            }
+          }
+        },
+        "script_diagnostics": {
+          "script_mismatch_count": 16,
+          "script_mismatch_rate": 0.25,
+          "unexpected_foreign_script_count": 0
+        },
+        "quality_detectors": {
+          "foreign_script_count": 0,
+          "foreign_script_rate": 0.0,
+          "repetition_count": 0,
+          "repetition_rate": 0.0,
+          "empty_count": 0,
+          "empty_rate": 0.0,
+          "long_inference_count": 0,
+          "long_inference_rate": 0.0,
+          "suspicious_dosage_count": 1,
+          "suspicious_dosage_rate": 0.015625,
+          "language_script_mismatch_count": 0,
+          "language_script_mismatch_rate": 0.0,
+          "manual_review_required_count": 1,
+          "manual_review_required_rate": 0.015625
+        },
+        "latency": {
+          "total_audio_seconds": 370.8,
+          "total_inference_seconds": 830.247,
+          "mean_latency_seconds": 12.9726,
+          "p95_latency_seconds": 19.9463,
+          "real_time_factor": 2.2391
+        }
+      },
+      "per_language": {
+        "en": {
+          "evaluated_count": 16,
+          "text_metrics": {
+            "strict": {
+              "wer_edits": 18,
+              "wer_ref_words": 157,
+              "wer": 0.11464968152866242,
+              "cer_edits": 31,
+              "cer_ref_chars": 787,
+              "cer": 0.03939008894536213
+            },
+            "normalized": {
+              "wer_edits": 14,
+              "wer_ref_words": 165,
+              "wer": 0.08484848484848485,
+              "cer_edits": 14,
+              "cer_ref_chars": 778,
+              "cer": 0.017994858611825194
+            },
+            "script_aware": {
+              "wer_edits": 14,
+              "wer_ref_words": 165,
+              "wer": 0.08484848484848485,
+              "cer_edits": 14,
+              "cer_ref_chars": 776,
+              "cer": 0.01804123711340206
+            }
+          },
+          "clinical_slots": {
+            "medication_normalized": {
+              "medication_exact_hits": 6,
+              "medication_exact_total": 9,
+              "medication_exact_accuracy": 0.6666666666666666,
+              "medication_exact_error_rate": 0.3333333333333333
+            },
+            "medication_script_aware": {
+              "medication_exact_hits": 6,
+              "medication_exact_total": 9,
+              "medication_exact_accuracy": 0.6666666666666666,
+              "medication_exact_error_rate": 0.3333333333333333
+            },
+            "dosage_unit_normalized": {
+              "dosage_unit_exact_hits": 7,
+              "dosage_unit_exact_total": 7,
+              "dosage_unit_exact_accuracy": 1.0,
+              "dosage_unit_exact_error_rate": 0.0
+            },
+            "dosage_unit_script_aware": {
+              "dosage_unit_exact_hits": 7,
+              "dosage_unit_exact_total": 7,
+              "dosage_unit_exact_accuracy": 1.0,
+              "dosage_unit_exact_error_rate": 0.0
+            },
+            "vital_sign_normalized": {
+              "vital_exact_hits": 4,
+              "vital_exact_total": 7,
+              "vital_exact_accuracy": 0.5714285714285714,
+              "vital_exact_error_rate": 0.42857142857142855
+            },
+            "negation": {
+              "manifest_strict": {
+                "negation_preservation_hits": 4,
+                "negation_preservation_total": 5,
+                "negation_preservation_accuracy": 0.8,
+                "negation_preservation_error_rate": 0.2
+              },
+              "manifest_normalized": {
+                "negation_preservation_hits": 4,
+                "negation_preservation_total": 5,
+                "negation_preservation_accuracy": 0.8,
+                "negation_preservation_error_rate": 0.2
+              },
+              "manifest_script_aware": {
+                "negation_preservation_hits": 4,
+                "negation_preservation_total": 5,
+                "negation_preservation_accuracy": 0.8,
+                "negation_preservation_error_rate": 0.2
+              },
+              "audited_clauses_normalized": {
+                "negation_preservation_hits": 6,
+                "negation_preservation_total": 8,
+                "negation_preservation_accuracy": 0.75,
+                "negation_preservation_error_rate": 0.25
+              },
+              "audited_clauses_script_aware": {
+                "negation_preservation_hits": 6,
+                "negation_preservation_total": 8,
+                "negation_preservation_accuracy": 0.75,
+                "negation_preservation_error_rate": 0.25
+              }
+            },
+            "entity_prf_manifest": {
+              "strict": {
+                "tp": 28,
+                "fp": 2,
+                "fn": 8,
+                "precision": 0.9333333333333333,
+                "recall": 0.7777777777777778,
+                "f1": 0.8484848484848485
+              },
+              "normalized": {
+                "tp": 30,
+                "fp": 1,
+                "fn": 6,
+                "precision": 0.967741935483871,
+                "recall": 0.8333333333333334,
+                "f1": 0.8955223880597015
+              },
+              "script_aware": {
+                "tp": 30,
+                "fp": 1,
+                "fn": 6,
+                "precision": 0.967741935483871,
+                "recall": 0.8333333333333334,
+                "f1": 0.8955223880597015
+              }
+            }
+          },
+          "script_diagnostics": {
+            "script_mismatch_count": 0,
+            "script_mismatch_rate": 0.0,
+            "unexpected_foreign_script_count": 0
+          },
+          "quality_detectors": {
+            "foreign_script_count": 0,
+            "foreign_script_rate": 0.0,
+            "repetition_count": 0,
+            "repetition_rate": 0.0,
+            "empty_count": 0,
+            "empty_rate": 0.0,
+            "long_inference_count": 0,
+            "long_inference_rate": 0.0,
+            "suspicious_dosage_count": 1,
+            "suspicious_dosage_rate": 0.0625,
+            "language_script_mismatch_count": 0,
+            "language_script_mismatch_rate": 0.0,
+            "manual_review_required_count": 1,
+            "manual_review_required_rate": 0.0625
+          },
+          "latency": {
+            "total_audio_seconds": 87.96,
+            "total_inference_seconds": 139.799,
+            "mean_latency_seconds": 8.7374,
+            "p95_latency_seconds": 10.2989,
+            "real_time_factor": 1.5893
+          }
+        },
+        "hi": {
+          "evaluated_count": 16,
+          "text_metrics": {
+            "strict": {
+              "wer_edits": 77,
+              "wer_ref_words": 175,
+              "wer": 0.44,
+              "cer_edits": 183,
+              "cer_ref_chars": 659,
+              "cer": 0.27769347496206376
+            },
+            "normalized": {
+              "wer_edits": 53,
+              "wer_ref_words": 182,
+              "wer": 0.29120879120879123,
+              "cer_edits": 100,
+              "cer_ref_chars": 654,
+              "cer": 0.1529051987767584
+            },
+            "script_aware": {
+              "wer_edits": 52,
+              "wer_ref_words": 182,
+              "wer": 0.2857142857142857,
+              "cer_edits": 106,
+              "cer_ref_chars": 728,
+              "cer": 0.14560439560439561
+            }
+          },
+          "clinical_slots": {
+            "medication_normalized": {
+              "medication_exact_hits": 3,
+              "medication_exact_total": 8,
+              "medication_exact_accuracy": 0.375,
+              "medication_exact_error_rate": 0.625
+            },
+            "medication_script_aware": {
+              "medication_exact_hits": 3,
+              "medication_exact_total": 8,
+              "medication_exact_accuracy": 0.375,
+              "medication_exact_error_rate": 0.625
+            },
+            "dosage_unit_normalized": {
+              "dosage_unit_exact_hits": 5,
+              "dosage_unit_exact_total": 6,
+              "dosage_unit_exact_accuracy": 0.8333333333333334,
+              "dosage_unit_exact_error_rate": 0.16666666666666666
+            },
+            "dosage_unit_script_aware": {
+              "dosage_unit_exact_hits": 5,
+              "dosage_unit_exact_total": 6,
+              "dosage_unit_exact_accuracy": 0.8333333333333334,
+              "dosage_unit_exact_error_rate": 0.16666666666666666
+            },
+            "vital_sign_normalized": {
+              "vital_exact_hits": 1,
+              "vital_exact_total": 6,
+              "vital_exact_accuracy": 0.16666666666666666,
+              "vital_exact_error_rate": 0.8333333333333334
+            },
+            "negation": {
+              "manifest_strict": {
+                "negation_preservation_hits": 4,
+                "negation_preservation_total": 4,
+                "negation_preservation_accuracy": 1.0,
+                "negation_preservation_error_rate": 0.0
+              },
+              "manifest_normalized": {
+                "negation_preservation_hits": 4,
+                "negation_preservation_total": 4,
+                "negation_preservation_accuracy": 1.0,
+                "negation_preservation_error_rate": 0.0
+              },
+              "manifest_script_aware": {
+                "negation_preservation_hits": 4,
+                "negation_preservation_total": 4,
+                "negation_preservation_accuracy": 1.0,
+                "negation_preservation_error_rate": 0.0
+              },
+              "audited_clauses_normalized": {
+                "negation_preservation_hits": 6,
+                "negation_preservation_total": 6,
+                "negation_preservation_accuracy": 1.0,
+                "negation_preservation_error_rate": 0.0
+              },
+              "audited_clauses_script_aware": {
+                "negation_preservation_hits": 6,
+                "negation_preservation_total": 6,
+                "negation_preservation_accuracy": 1.0,
+                "negation_preservation_error_rate": 0.0
+              }
+            },
+            "entity_prf_manifest": {
+              "strict": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 11,
+                "precision": null,
+                "recall": 0.0,
+                "f1": 0.0
+              },
+              "normalized": {
+                "tp": 6,
+                "fp": 0,
+                "fn": 5,
+                "precision": 1.0,
+                "recall": 0.5454545454545454,
+                "f1": 0.7058823529411765
+              },
+              "script_aware": {
+                "tp": 6,
+                "fp": 0,
+                "fn": 5,
+                "precision": 1.0,
+                "recall": 0.5454545454545454,
+                "f1": 0.7058823529411765
+              }
+            }
+          },
+          "script_diagnostics": {
+            "script_mismatch_count": 0,
+            "script_mismatch_rate": 0.0,
+            "unexpected_foreign_script_count": 0
+          },
+          "quality_detectors": {
+            "foreign_script_count": 0,
+            "foreign_script_rate": 0.0,
+            "repetition_count": 0,
+            "repetition_rate": 0.0,
+            "empty_count": 0,
+            "empty_rate": 0.0,
+            "long_inference_count": 0,
+            "long_inference_rate": 0.0,
+            "suspicious_dosage_count": 0,
+            "suspicious_dosage_rate": 0.0,
+            "language_script_mismatch_count": 0,
+            "language_script_mismatch_rate": 0.0,
+            "manual_review_required_count": 0,
+            "manual_review_required_rate": 0.0
+          },
+          "latency": {
+            "total_audio_seconds": 93.624,
+            "total_inference_seconds": 191.855,
+            "mean_latency_seconds": 11.9909,
+            "p95_latency_seconds": 13.7218,
+            "real_time_factor": 2.0492
+          }
+        },
+        "mr": {
+          "evaluated_count": 16,
+          "text_metrics": {
+            "strict": {
+              "wer_edits": 64,
+              "wer_ref_words": 125,
+              "wer": 0.512,
+              "cer_edits": 164,
+              "cer_ref_chars": 623,
+              "cer": 0.26324237560192615
+            },
+            "normalized": {
+              "wer_edits": 49,
+              "wer_ref_words": 132,
+              "wer": 0.3712121212121212,
+              "cer_edits": 110,
+              "cer_ref_chars": 622,
+              "cer": 0.17684887459807075
+            },
+            "script_aware": {
+              "wer_edits": 45,
+              "wer_ref_words": 132,
+              "wer": 0.3409090909090909,
+              "cer_edits": 97,
+              "cer_ref_chars": 682,
+              "cer": 0.14222873900293256
+            }
+          },
+          "clinical_slots": {
+            "medication_normalized": {
+              "medication_exact_hits": 4,
+              "medication_exact_total": 7,
+              "medication_exact_accuracy": 0.5714285714285714,
+              "medication_exact_error_rate": 0.42857142857142855
+            },
+            "medication_script_aware": {
+              "medication_exact_hits": 4,
+              "medication_exact_total": 7,
+              "medication_exact_accuracy": 0.5714285714285714,
+              "medication_exact_error_rate": 0.42857142857142855
+            },
+            "dosage_unit_normalized": {
+              "dosage_unit_exact_hits": 4,
+              "dosage_unit_exact_total": 6,
+              "dosage_unit_exact_accuracy": 0.6666666666666666,
+              "dosage_unit_exact_error_rate": 0.3333333333333333
+            },
+            "dosage_unit_script_aware": {
+              "dosage_unit_exact_hits": 4,
+              "dosage_unit_exact_total": 6,
+              "dosage_unit_exact_accuracy": 0.6666666666666666,
+              "dosage_unit_exact_error_rate": 0.3333333333333333
+            },
+            "vital_sign_normalized": {
+              "vital_exact_hits": 0,
+              "vital_exact_total": 6,
+              "vital_exact_accuracy": 0.0,
+              "vital_exact_error_rate": 1.0
+            },
+            "negation": {
+              "manifest_strict": {
+                "negation_preservation_hits": 1,
+                "negation_preservation_total": 4,
+                "negation_preservation_accuracy": 0.25,
+                "negation_preservation_error_rate": 0.75
+              },
+              "manifest_normalized": {
+                "negation_preservation_hits": 1,
+                "negation_preservation_total": 4,
+                "negation_preservation_accuracy": 0.25,
+                "negation_preservation_error_rate": 0.75
+              },
+              "manifest_script_aware": {
+                "negation_preservation_hits": 2,
+                "negation_preservation_total": 4,
+                "negation_preservation_accuracy": 0.5,
+                "negation_preservation_error_rate": 0.5
+              },
+              "audited_clauses_normalized": {
+                "negation_preservation_hits": 3,
+                "negation_preservation_total": 6,
+                "negation_preservation_accuracy": 0.5,
+                "negation_preservation_error_rate": 0.5
+              },
+              "audited_clauses_script_aware": {
+                "negation_preservation_hits": 5,
+                "negation_preservation_total": 6,
+                "negation_preservation_accuracy": 0.8333333333333334,
+                "negation_preservation_error_rate": 0.16666666666666666
+              }
+            },
+            "entity_prf_manifest": {
+              "strict": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 12,
+                "precision": null,
+                "recall": 0.0,
+                "f1": 0.0
+              },
+              "normalized": {
+                "tp": 4,
+                "fp": 0,
+                "fn": 8,
+                "precision": 1.0,
+                "recall": 0.3333333333333333,
+                "f1": 0.5
+              },
+              "script_aware": {
+                "tp": 4,
+                "fp": 0,
+                "fn": 8,
+                "precision": 1.0,
+                "recall": 0.3333333333333333,
+                "f1": 0.5
+              }
+            }
+          },
+          "script_diagnostics": {
+            "script_mismatch_count": 0,
+            "script_mismatch_rate": 0.0,
+            "unexpected_foreign_script_count": 0
+          },
+          "quality_detectors": {
+            "foreign_script_count": 0,
+            "foreign_script_rate": 0.0,
+            "repetition_count": 0,
+            "repetition_rate": 0.0,
+            "empty_count": 0,
+            "empty_rate": 0.0,
+            "long_inference_count": 0,
+            "long_inference_rate": 0.0,
+            "suspicious_dosage_count": 0,
+            "suspicious_dosage_rate": 0.0,
+            "language_script_mismatch_count": 0,
+            "language_script_mismatch_rate": 0.0,
+            "manual_review_required_count": 0,
+            "manual_review_required_rate": 0.0
+          },
+          "latency": {
+            "total_audio_seconds": 85.944,
+            "total_inference_seconds": 189.134,
+            "mean_latency_seconds": 11.8209,
+            "p95_latency_seconds": 13.2802,
+            "real_time_factor": 2.2007
+          }
+        },
+        "hi-en": {
+          "evaluated_count": 16,
+          "text_metrics": {
+            "strict": {
+              "wer_edits": 185,
+              "wer_ref_words": 176,
+              "wer": 1.0511363636363635,
+              "cer_edits": 809,
+              "cer_ref_chars": 785,
+              "cer": 1.0305732484076433
+            },
+            "normalized": {
+              "wer_edits": 170,
+              "wer_ref_words": 184,
+              "wer": 0.9239130434782609,
+              "cer_edits": 758,
+              "cer_ref_chars": 788,
+              "cer": 0.9619289340101523
+            },
+            "script_aware": {
+              "wer_edits": 100,
+              "wer_ref_words": 184,
+              "wer": 0.5434782608695652,
+              "cer_edits": 251,
+              "cer_ref_chars": 781,
+              "cer": 0.3213828425096031
+            }
+          },
+          "clinical_slots": {
+            "medication_normalized": {
+              "medication_exact_hits": 2,
+              "medication_exact_total": 7,
+              "medication_exact_accuracy": 0.2857142857142857,
+              "medication_exact_error_rate": 0.7142857142857143
+            },
+            "medication_script_aware": {
+              "medication_exact_hits": 3,
+              "medication_exact_total": 7,
+              "medication_exact_accuracy": 0.42857142857142855,
+              "medication_exact_error_rate": 0.5714285714285714
+            },
+            "dosage_unit_normalized": {
+              "dosage_unit_exact_hits": 6,
+              "dosage_unit_exact_total": 7,
+              "dosage_unit_exact_accuracy": 0.8571428571428571,
+              "dosage_unit_exact_error_rate": 0.14285714285714285
+            },
+            "dosage_unit_script_aware": {
+              "dosage_unit_exact_hits": 6,
+              "dosage_unit_exact_total": 7,
+              "dosage_unit_exact_accuracy": 0.8571428571428571,
+              "dosage_unit_exact_error_rate": 0.14285714285714285
+            },
+            "vital_sign_normalized": {
+              "vital_exact_hits": 0,
+              "vital_exact_total": 6,
+              "vital_exact_accuracy": 0.0,
+              "vital_exact_error_rate": 1.0
+            },
+            "negation": {
+              "manifest_strict": {
+                "negation_preservation_hits": 0,
+                "negation_preservation_total": 5,
+                "negation_preservation_accuracy": 0.0,
+                "negation_preservation_error_rate": 1.0
+              },
+              "manifest_normalized": {
+                "negation_preservation_hits": 0,
+                "negation_preservation_total": 5,
+                "negation_preservation_accuracy": 0.0,
+                "negation_preservation_error_rate": 1.0
+              },
+              "manifest_script_aware": {
+                "negation_preservation_hits": 1,
+                "negation_preservation_total": 5,
+                "negation_preservation_accuracy": 0.2,
+                "negation_preservation_error_rate": 0.8
+              },
+              "audited_clauses_normalized": {
+                "negation_preservation_hits": 0,
+                "negation_preservation_total": 5,
+                "negation_preservation_accuracy": 0.0,
+                "negation_preservation_error_rate": 1.0
+              },
+              "audited_clauses_script_aware": {
+                "negation_preservation_hits": 2,
+                "negation_preservation_total": 5,
+                "negation_preservation_accuracy": 0.4,
+                "negation_preservation_error_rate": 0.6
+              }
+            },
+            "entity_prf_manifest": {
+              "strict": {
+                "tp": 1,
+                "fp": 1,
+                "fn": 39,
+                "precision": 0.5,
+                "recall": 0.025,
+                "f1": 0.047619047619047616
+              },
+              "normalized": {
+                "tp": 6,
+                "fp": 1,
+                "fn": 34,
+                "precision": 0.8571428571428571,
+                "recall": 0.15,
+                "f1": 0.2553191489361702
+              },
+              "script_aware": {
+                "tp": 6,
+                "fp": 1,
+                "fn": 34,
+                "precision": 0.8571428571428571,
+                "recall": 0.15,
+                "f1": 0.2553191489361702
+              }
+            }
+          },
+          "script_diagnostics": {
+            "script_mismatch_count": 16,
+            "script_mismatch_rate": 1.0,
+            "unexpected_foreign_script_count": 0
+          },
+          "quality_detectors": {
+            "foreign_script_count": 0,
+            "foreign_script_rate": 0.0,
+            "repetition_count": 0,
+            "repetition_rate": 0.0,
+            "empty_count": 0,
+            "empty_rate": 0.0,
+            "long_inference_count": 0,
+            "long_inference_rate": 0.0,
+            "suspicious_dosage_count": 0,
+            "suspicious_dosage_rate": 0.0,
+            "language_script_mismatch_count": 0,
+            "language_script_mismatch_rate": 0.0,
+            "manual_review_required_count": 0,
+            "manual_review_required_rate": 0.0
+          },
+          "latency": {
+            "total_audio_seconds": 103.272,
+            "total_inference_seconds": 309.459,
+            "mean_latency_seconds": 19.3412,
+            "p95_latency_seconds": 21.2485,
+            "real_time_factor": 2.9965
+          }
+        }
+      },
+      "macro_average": {
+        "strict_wer": 0.5294465112912565,
+        "normalized_wer": 0.4177956101869145,
+        "script_aware_wer": 0.31373753058535664,
+        "strict_cer": 0.40272479697924884,
+        "normalized_cer": 0.3274194664992017,
+        "script_aware_cer": 0.15681430355758333
+      },
+      "skipped_or_failed_count": 0,
+      "skipped_or_failed": []
+    }
+  ]
+}

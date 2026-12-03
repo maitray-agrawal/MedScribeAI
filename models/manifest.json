@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "audit_date": "2026-12-04",
   "audited_environment": {
     "local_gpu_available": false,
@@ -10,144 +10,164 @@
   },
   "models_03_to_08": [
     {
-      "model_number": "03",
+      "model_id": "03_language_id",
       "notebook": "medscribe/notebooks/03_language_id.ipynb",
       "drive_path": "/content/drive/MyDrive/medscribe/models/lid_xlsr_free/",
-      "checkpoint_format": "HuggingFace Transformers (Wav2Vec2ForSequenceClassification) — exact weight filename UNVERIFIED_LOCALLY",
-      "base_model": "facebook/wav2vec2-xls-r-300m (XLS-R, exact HF revision UNKNOWN)",
-      "tokenizer_or_processor": "UNKNOWN (not inspected locally)",
+      "checkpoint_format": "HuggingFace Transformers (Wav2Vec2ForSequenceClassification; exact file list UNKNOWN locally)",
+      "base_model_id": "facebook/wav2vec2-xls-r-300m (exact HF revision UNKNOWN)",
+      "tokenizer_or_processor_present": "UNKNOWN (not inspected locally)",
       "label_map": ["en", "hi", "mr", "hi_en"],
-      "training_config": "UNKNOWN (notebook not present in local workspace)",
-      "reported_metrics": {
-        "source": "docs/MASTER_EXECUTION_BASELINE.md (e710cbd) & docs/AI_MODEL_REGISTRY.md",
-        "test_accuracy": 0.6463,
-        "test_macro_f1": 0.5821,
-        "hinglish_hi_en_correct": "1/39 (33/39 misclassified as hi)"
+      "training_config": "UNKNOWN (notebook absent from repo checkout)",
+      "recorded_metrics": {
+        "synthetic": {
+          "test_accuracy": 0.6463,
+          "test_macro_f1": 0.5821,
+          "hinglish_hi_en_correct": "1/39 (33/39 misclassified as hi)"
+        },
+        "real": "NOT_EVALUATED"
       },
       "languages": ["en", "hi", "mr", "hi_en"],
-      "license": "UNKNOWN (XLS-R base typically Apache-2.0; fine-tuned adapter license UNVERIFIED)",
-      "size": "UNKNOWN (not measured locally)",
-      "loads_and_runs_inference_locally": false,
-      "local_verification_blocker": "Google Drive not mounted and torch/transformers/CUDA absent locally",
+      "license": "UNKNOWN (base wav2vec2-xls-r-300m is Apache-2.0; fine-tuned weights license UNVERIFIED)",
+      "disk_size": "UNKNOWN (not measured locally)",
+      "estimated_ram_vram_requirement": "~1,400 MB RAM / >= 2 GB VRAM",
+      "load_test_result": "FAIL",
+      "load_test_reason": "Google Drive not mounted locally and torch/transformers/CUDA absent locally; cannot execute local load/inference test.",
+      "readiness_label": "CHECKPOINT PRESENT",
       "classification": "unusable",
-      "classification_reason": "Fails Hinglish (1/39) and must NOT be a mandatory routing dependency (DEC-05)."
+      "classification_reason": "Fails Hinglish (1/39 synthetic); DEC-05 prohibits mandatory routing without real-audio validation, and local load/inference was not verified."
     },
     {
-      "model_number": "04",
+      "model_id": "04_clinical_ie_multitask",
       "notebook": "medscribe/notebooks/04_clinical_ie_multitask.ipynb",
       "drive_path": "/content/drive/MyDrive/medscribe/models/clinical_ie_free/best.pt",
-      "checkpoint_format": "PyTorch state dict / checkpoint (.pt)",
-      "base_model": "xlm-roberta-base",
-      "tokenizer_or_processor": "XLM-RoBERTa tokenizer (exact version UNVERIFIED_LOCALLY)",
-      "label_map": "UNKNOWN (multi-task NER + assertion head; label map not in repo)",
+      "checkpoint_format": "PyTorch checkpoint (.pt)",
+      "base_model_id": "xlm-roberta-base",
+      "tokenizer_or_processor_present": "UNKNOWN (not inspected locally)",
+      "label_map": "UNKNOWN (multi-task NER + assertion head; label map absent from repo)",
       "training_config": "Multi-task NER + assertion on 6,393 train / 809 dev / 798 test synthetic template rows (exact hyperparams UNKNOWN)",
-      "reported_metrics": {
-        "source": "docs/MASTER_EXECUTION_BASELINE.md (e710cbd)",
-        "dev_macro_f1": 1.0,
-        "dev_assertion_acc": 1.0,
-        "notes": "Hit 1.0000 at epoch 0; synthetic template overfitting suspected"
+      "recorded_metrics": {
+        "synthetic": {
+          "dev_macro_f1": 1.0,
+          "dev_assertion_acc": 1.0,
+          "note": "Hit 1.0000 at epoch 0; synthetic template overfitting suspected (per e710cbd)"
+        },
+        "real": "NOT_EVALUATED"
       },
       "languages": ["en", "hi", "mr", "hi_en"],
       "license": "UNKNOWN (xlm-roberta-base is MIT; fine-tuned weights license UNVERIFIED)",
-      "size": "1.11 GB (per e710cbd Drive inspection)",
-      "loads_and_runs_inference_locally": false,
-      "local_verification_blocker": "Google Drive not mounted and torch/transformers absent locally",
+      "disk_size": "1.11 GB (per e710cbd Drive inspection)",
+      "estimated_ram_vram_requirement": "~1,200 MB RAM / >= 2 GB VRAM",
+      "load_test_result": "FAIL",
+      "load_test_reason": "Google Drive not mounted locally and torch/transformers absent locally; cannot execute local load/inference test.",
+      "readiness_label": "CHECKPOINT PRESENT",
       "classification": "unverified",
-      "classification_reason": "Checkpoint exists in Drive (1.11 GB) but suspected synthetic overfit and has not been load-tested or evaluated on held-out real/non-template cases."
+      "classification_reason": "Checkpoint present in Drive (1.11 GB) with suspected synthetic epoch-0 overfit; no verified local load + synthetic inference test passed."
     },
     {
-      "model_number": "05",
+      "model_id": "05_soap_generation",
       "notebook": "medscribe/notebooks/05_soap_qlora.ipynb",
       "drive_path": "/content/drive/MyDrive/medscribe/notebooks/05_soap_qlora.ipynb (NO CHECKPOINT SAVED)",
-      "checkpoint_format": "NONE (training failed before saving checkpoint)",
-      "base_model": "Qwen2.5-1.5B (QLoRA intended)",
-      "tokenizer_or_processor": "Qwen2.5 tokenizer (N/A — no checkpoint)",
-      "label_map": "N/A (generative causal LM)",
+      "checkpoint_format": "NONE",
+      "base_model_id": "Qwen/Qwen2.5-1.5B (QLoRA intended)",
+      "tokenizer_or_processor_present": false,
+      "label_map": "N/A (causal LM)",
       "training_config": "CPU fallback failed in Colab (NameError: name 'model' is not defined)",
-      "reported_metrics": {
-        "source": "docs/MASTER_EXECUTION_BASELINE.md (e710cbd)",
-        "status": "FAILED / NO CHECKPOINT"
+      "recorded_metrics": {
+        "synthetic": "FAILED_NO_CHECKPOINT",
+        "real": "NOT_EVALUATED"
       },
       "languages": ["en", "hi", "mr", "hi_en"],
       "license": "UNKNOWN (no checkpoint artifact exists)",
-      "size": "0 bytes (no checkpoint present)",
-      "loads_and_runs_inference_locally": false,
-      "local_verification_blocker": "No checkpoint exists in Drive; no local GPU/torch/bitsandbytes",
+      "disk_size": "0 bytes (no checkpoint present)",
+      "estimated_ram_vram_requirement": "~4,000 MB RAM / >= 4 GB VRAM (4-bit QLoRA)",
+      "load_test_result": "NOT_FOUND",
+      "load_test_reason": "No Qwen2.5-1.5B QLoRA checkpoint saved in Drive (notebook failed in Drive per e710cbd).",
+      "readiness_label": "NOTEBOOK AVAILABLE",
       "classification": "unusable",
-      "classification_reason": "Training notebook errored in Drive and produced no saved Qwen2.5-1.5B QLoRA checkpoint."
+      "classification_reason": "Training failed in Drive and zero checkpoint files exist."
     },
     {
-      "model_number": "06",
+      "model_id": "06_faithfulness_verifier",
       "notebook": "medscribe/notebooks/06_faithfulness_verifier.ipynb",
       "drive_path": "/content/drive/MyDrive/medscribe/notebooks/06_faithfulness_verifier.ipynb (NO CHECKPOINT SAVED)",
-      "checkpoint_format": "NONE (unexecuted skeleton)",
-      "base_model": "UNKNOWN",
-      "tokenizer_or_processor": "UNKNOWN",
+      "checkpoint_format": "NONE",
+      "base_model_id": "XLM-R (intended; unexecuted)",
+      "tokenizer_or_processor_present": false,
       "label_map": "2-way supported/unsupported skeleton (missing required 3-way SUPPORTED/CONTRADICTED/NOT_ESTABLISHED)",
       "training_config": "Unexecuted",
-      "reported_metrics": {
-        "source": "docs/MASTER_EXECUTION_BASELINE.md (e710cbd)",
-        "status": "UNEXECUTED / NO CHECKPOINT"
+      "recorded_metrics": {
+        "synthetic": "UNEXECUTED_NO_CHECKPOINT",
+        "real": "NOT_EVALUATED"
       },
       "languages": ["UNKNOWN"],
       "license": "UNKNOWN",
-      "size": "0 bytes (no checkpoint present)",
-      "loads_and_runs_inference_locally": false,
-      "local_verification_blocker": "Unexecuted skeleton; no checkpoint exists",
+      "disk_size": "0 bytes (no checkpoint present)",
+      "estimated_ram_vram_requirement": "~1,200 MB RAM / >= 2 GB VRAM",
+      "load_test_result": "NOT_FOUND",
+      "load_test_reason": "Unexecuted skeleton notebook in Drive with zero outputs or saved model weights.",
+      "readiness_label": "NOTEBOOK AVAILABLE",
       "classification": "unusable",
-      "classification_reason": "Unexecuted 2-way skeleton with zero weights and missing 3-way neutral/unknown handling."
+      "classification_reason": "Unexecuted 2-way skeleton with no saved weights and missing neutral/unknown class."
     },
     {
-      "model_number": "07",
+      "model_id": "07_transcript_postprocessor",
       "notebook": "medscribe/notebooks/07_transcript_postprocessor.ipynb",
       "drive_path": "/content/drive/MyDrive/medscribe/models/postproc_mt5_free/final/",
-      "checkpoint_format": "HuggingFace Transformers SavedModel/Safetensors directory (exact files UNVERIFIED_LOCALLY)",
-      "base_model": "google/mt5-small",
-      "tokenizer_or_processor": "mT5 SentencePiece tokenizer (exact files UNVERIFIED_LOCALLY)",
-      "label_map": "N/A (seq2seq text-to-text)",
-      "training_config": "Trained to step 1600 on identical synthetic templates (exact hyperparams UNKNOWN)",
-      "reported_metrics": {
-        "source": "docs/MASTER_EXECUTION_BASELINE.md (e710cbd)",
-        "eval_loss": 1.24e-07,
-        "notes": "Near-zero loss on synthetic templates; risk of altering verbatim clinical quotes"
+      "checkpoint_format": "HuggingFace Transformers directory (exact file list UNKNOWN locally)",
+      "base_model_id": "google/mt5-small",
+      "tokenizer_or_processor_present": "UNKNOWN (not inspected locally)",
+      "label_map": "N/A (seq2seq)",
+      "training_config": "Trained to step 1600 on synthetic templates (exact hyperparams UNKNOWN)",
+      "recorded_metrics": {
+        "synthetic": {
+          "eval_loss": 1.24e-07,
+          "note": "Evaluated on synthetic templates only; risk of rewriting verbatim clinical quotes"
+        },
+        "real": "NOT_EVALUATED"
       },
       "languages": ["en", "hi", "mr", "hi_en"],
       "license": "UNKNOWN (mT5 base is Apache-2.0; fine-tuned weights license UNVERIFIED)",
-      "size": "1.20 GB (per e710cbd Drive inspection)",
-      "loads_and_runs_inference_locally": false,
-      "local_verification_blocker": "Google Drive not mounted and torch/transformers absent locally",
+      "disk_size": "1.20 GB (per e710cbd Drive inspection)",
+      "estimated_ram_vram_requirement": "~1,300 MB RAM / >= 2 GB VRAM",
+      "load_test_result": "FAIL",
+      "load_test_reason": "Google Drive not mounted locally and torch/transformers absent locally; cannot execute local load/inference test.",
+      "readiness_label": "CHECKPOINT PRESENT",
       "classification": "unverified",
-      "classification_reason": "Checkpoint exists (1.20 GB) but unverified locally and disabled by default to preserve verbatim transcript spans."
+      "classification_reason": "Checkpoint present in Drive (1.20 GB) but unverified locally and disabled by default to preserve verbatim transcript evidence."
     },
     {
-      "model_number": "08",
+      "model_id": "08_concept_normalizer",
       "notebook": "medscribe/notebooks/08_concept_normalizer.ipynb",
       "drive_path": "/content/drive/MyDrive/medscribe/models/concept_normalizer_free/final/",
       "checkpoint_format": "HuggingFace Transformers directory (BertModel, hidden_size=384)",
-      "base_model": "BERT encoder (hidden_size=384, exact base checkpoint UNKNOWN)",
-      "tokenizer_or_processor": "BERT WordPiece tokenizer (exact files UNVERIFIED_LOCALLY)",
-      "label_map": "UNKNOWN (clinical concept candidate index)",
+      "base_model_id": "BERT encoder (hidden_size=384, exact base checkpoint UNKNOWN)",
+      "tokenizer_or_processor_present": "UNKNOWN (not inspected locally)",
+      "label_map": "UNKNOWN (concept index absent locally)",
       "training_config": "UNKNOWN",
-      "reported_metrics": {
-        "source": "docs/MASTER_EXECUTION_BASELINE.md (e710cbd)",
-        "recall_at_1": 0.85,
-        "observed_failure": "\"chakkar\" -> (\"symptom: diarrhea\", 0.28)"
+      "recorded_metrics": {
+        "synthetic": {
+          "recall_at_1": 0.85,
+          "observed_failure": "\"chakkar\" -> (\"symptom: diarrhea\", 0.28)"
+        },
+        "real": "NOT_EVALUATED"
       },
       "languages": ["en", "hi", "mr", "hi_en"],
       "license": "UNKNOWN",
-      "size": "471 MB (per e710cbd Drive inspection)",
-      "loads_and_runs_inference_locally": false,
-      "local_verification_blocker": "Google Drive not mounted and torch/transformers absent locally",
+      "disk_size": "471 MB (per e710cbd Drive inspection)",
+      "estimated_ram_vram_requirement": "~650 MB RAM / >= 1.5 GB VRAM",
+      "load_test_result": "FAIL",
+      "load_test_reason": "Google Drive not mounted locally and torch/transformers absent locally; cannot execute local load/inference test.",
+      "readiness_label": "CHECKPOINT PRESENT",
       "classification": "unverified",
-      "classification_reason": "Checkpoint exists (471 MB) but observed semantic failure (\"chakkar\" -> \"diarrhea\"); cannot auto-confirm codes (candidates-only) and not load-tested locally."
+      "classification_reason": "Checkpoint present in Drive (471 MB) but observed semantic failure (\"chakkar\" -> \"diarrhea\"), candidates-only, and not load-tested locally."
     }
   ],
   "qwen_comparison_status": {
     "status": "BLOCKED_NOT_RUN",
     "reason": [
-      "No local CUDA GPU (nvidia-smi unavailable) and torch/transformers/bitsandbytes are not installed in this environment.",
+      "No local CUDA GPU (nvidia-smi unavailable) and torch/transformers/bitsandbytes absent locally.",
       "No Google Drive mount in local workspace.",
-      "Per docs/MASTER_EXECUTION_BASELINE.md (e710cbd), 05_soap_qlora.ipynb failed in Drive with no saved Qwen2.5-1.5B QLoRA checkpoint."
+      "05_soap_qlora.ipynb failed in Drive with no saved Qwen2.5-1.5B QLoRA checkpoint (per e710cbd)."
     ],
     "benchmark_script": "inference/benchmark_qwen.py",
     "winner_claimed": false

@@ -92,17 +92,17 @@ export const PrintPrescriptionModal: React.FC<PrintPrescriptionModalProps> = ({
         transition={{ duration: 0.15 }}
       >
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-800/80">
+        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
           <div className="flex items-center space-x-2">
-            <Printer className="w-5 h-5 text-teal-400" />
-            <h3 id="print-prescription-title" className="font-bold text-base text-slate-100">
+            <Printer className="w-5 h-5 text-blue-600" />
+            <h3 id="print-prescription-title" className="font-bold text-base text-slate-800">
               Print Patient Prescription & Advice Slip
             </h3>
           </div>
           <div className="flex items-center space-x-2">
             <button
               onClick={handlePrint}
-              className="btn-teal focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 focus:ring-offset-slate-900"
+              className="btn-primary py-1.5 px-3 text-xs"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Print Now</span>
@@ -110,7 +110,7 @@ export const PrintPrescriptionModal: React.FC<PrintPrescriptionModalProps> = ({
             <button
               onClick={onClose}
               aria-label="Close modal"
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 focus:ring-offset-slate-900 transition-colors"
+              className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-500 hover:text-slate-800 cursor-pointer transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -118,43 +118,43 @@ export const PrintPrescriptionModal: React.FC<PrintPrescriptionModalProps> = ({
         </div>
 
         {/* Printable Document Sheet Container */}
-        <div className="p-6 overflow-y-auto bg-slate-950 text-slate-100 space-y-6 print-container text-xs sm:text-sm">
+        <div className="p-6 overflow-y-auto bg-white text-slate-800 space-y-6 print-container text-xs sm:text-sm">
           {/* Printable Sheet Header */}
-          <div className="border-b-2 border-teal-500 pb-4 text-center sm:text-left flex flex-col sm:flex-row justify-between items-start gap-4">
+          <div className="border-b-2 border-blue-600 pb-4 text-center sm:text-left flex flex-col sm:flex-row justify-between items-start gap-4">
             <div>
-              <h2 className="text-lg font-bold text-teal-400 tracking-tight">COMMUNITY HEALTH OUTREACH CLINIC</h2>
-              <p className="text-slate-400 text-xs">Primary Care & Maternal-Child Health Department</p>
+              <h2 className="text-lg font-bold text-blue-700 tracking-tight">COMMUNITY HEALTH OUTREACH CLINIC</h2>
+              <p className="text-slate-600 text-xs">Primary Care & Maternal-Child Health Department</p>
               <p className="text-slate-500 text-[11px]">{patientInfo.clinicLocation || 'Central Primary Care Facility'}</p>
             </div>
-            <div className="text-right text-xs text-slate-400">
-              <p className="font-semibold text-slate-200">Date: {currentDate}</p>
-              <p>Rx #: RX-{Math.floor(100000 + Math.random() * 900000)}</p>
+            <div className="text-right text-xs text-slate-600">
+              <p className="font-semibold text-slate-800">Date: {currentDate}</p>
+              <p>Status: {soapNote.workflow_status === 'approved' ? 'Approved Order' : 'AI Draft — Pending Signature'}</p>
             </div>
           </div>
 
           {/* Patient Details */}
-          <div className="bg-slate-900 p-3 rounded-lg border border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div>
-              <span className="text-slate-400 block font-semibold">Patient Name:</span>
-              <span className="font-bold text-slate-100">{patientInfo.name || 'Unspecified'}</span>
+              <span className="text-slate-500 block font-semibold">Patient Name:</span>
+              <span className="font-bold text-slate-900">{patientInfo.name || 'Unspecified'}</span>
             </div>
             <div>
-              <span className="text-slate-400 block font-semibold">Age / Sex:</span>
-              <span className="text-slate-200">{patientInfo.age} yrs ({patientInfo.sex})</span>
+              <span className="text-slate-500 block font-semibold">Age / Sex:</span>
+              <span className="text-slate-800">{patientInfo.age} yrs ({patientInfo.sex})</span>
             </div>
             <div>
-              <span className="text-slate-400 block font-semibold">Known Allergies:</span>
-              <span className="text-rose-300 font-semibold">{patientInfo.knownAllergies || 'NKDA'}</span>
+              <span className="text-slate-500 block font-semibold">Known Allergies:</span>
+              <span className="text-rose-700 font-semibold">{patientInfo.knownAllergies || 'NKDA'}</span>
             </div>
             <div>
-              <span className="text-slate-400 block font-semibold">Diagnosis:</span>
-              <span className="text-amber-300 font-bold">{soapNote.assessment.primary_diagnosis || 'Primary Care Consultation'}</span>
+              <span className="text-slate-500 block font-semibold">Diagnosis:</span>
+              <span className="text-indigo-800 font-bold">{soapNote.assessment.primary_diagnosis || 'Primary Care Consultation'}</span>
             </div>
           </div>
 
           {/* Prescriptions Section */}
           <div className="space-y-2">
-            <h4 className="font-bold text-sm text-teal-300 uppercase tracking-wider flex items-center space-x-2 border-b border-slate-800 pb-1">
+            <h4 className="font-bold text-sm text-teal-700 uppercase tracking-wider flex items-center space-x-2 border-b border-slate-200 pb-1">
               <span className="text-lg font-serif">Rx</span>
               <span>Prescribed Medications</span>
             </h4>
@@ -162,45 +162,51 @@ export const PrintPrescriptionModal: React.FC<PrintPrescriptionModalProps> = ({
             {soapNote.plan.prescriptions?.length > 0 ? (
               <div className="space-y-2">
                 {soapNote.plan.prescriptions.map((rx, idx) => (
-                  <div key={idx} className="bg-slate-900/80 p-3 rounded-lg border border-slate-800 flex items-start justify-between">
+                  <div key={idx} className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-start justify-between">
                     <div>
-                      <p className="font-bold text-teal-300 text-sm">
-                        {idx + 1}. {rx.medication} <span className="text-slate-200 font-normal">({rx.dosage})</span>
+                      <p className="font-bold text-slate-900 text-sm">
+                        {idx + 1}. {rx.medication} <span className="text-teal-700 font-semibold">({rx.dosage})</span>
                       </p>
-                      <p className="text-slate-300 mt-0.5">Take {rx.frequency}</p>
+                      <p className="text-slate-700 mt-0.5">
+                        Take {rx.frequency}{rx.duration ? ` • Duration: ${rx.duration}` : ''}
+                      </p>
                       {rx.instructions && (
-                        <p className="text-slate-400 italic text-xs mt-1">Note: {rx.instructions}</p>
+                        <p className="text-slate-500 italic text-xs mt-1">Note: {rx.instructions}</p>
                       )}
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-slate-500 italic p-3 bg-slate-900 rounded border border-slate-800">No oral or topical prescriptions ordered.</p>
+              <p className="text-slate-500 italic p-3 bg-slate-50 rounded-xl border border-slate-200">No oral or topical prescriptions ordered.</p>
             )}
           </div>
 
           {/* Patient Instructions */}
           <div className="space-y-2">
-            <h4 className="font-bold text-xs text-slate-300 uppercase tracking-wider border-b border-slate-800 pb-1">
+            <h4 className="font-bold text-xs text-slate-600 uppercase tracking-wider border-b border-slate-200 pb-1">
               Patient Care & Home Advice
             </h4>
-            <p className="text-slate-200 bg-slate-900/80 p-3 rounded-lg border border-slate-800 leading-relaxed">
+            <p className="text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200 leading-relaxed">
               {soapNote.plan.patient_education || 'Please take medications as instructed and stay well hydrated.'}
             </p>
           </div>
 
           {/* Follow-up & Doctor Signature Box */}
-          <div className="pt-4 border-t border-slate-800 flex flex-col sm:flex-row justify-between items-end gap-6 text-xs">
+          <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-end gap-6 text-xs">
             <div>
-              <span className="text-slate-400 font-semibold block">Follow-up Schedule:</span>
-              <span className="text-amber-300 font-bold">{soapNote.plan.follow_up || 'Return as needed'}</span>
+              <span className="text-slate-500 font-semibold block">Follow-up Schedule:</span>
+              <span className="text-teal-800 font-bold">{soapNote.plan.follow_up || 'Return as needed'}</span>
             </div>
 
             <div className="text-right space-y-1">
-              <div className="w-48 h-10 border-b border-slate-600 border-dashed"></div>
-              <p className="font-semibold text-slate-300">Attending Clinician Signature</p>
-              <p className="text-slate-500 text-[10px]">MedScribe Lite Generated & Physician Approved</p>
+              <div className="w-48 h-10 border-b border-slate-400 border-dashed"></div>
+              <p className="font-semibold text-slate-700">Attending Clinician Signature</p>
+              <p className="text-slate-500 text-[10px]">
+                {soapNote.workflow_status === 'approved'
+                  ? 'MedScribe Lite • Clinician Signed & Approved'
+                  : 'MedScribe Lite AI Draft • Clinician Verification Required'}
+              </p>
             </div>
           </div>
         </div>

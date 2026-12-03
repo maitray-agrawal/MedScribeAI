@@ -83,7 +83,7 @@ describe('Clinical AI Resilience & Online-Only Edge-Case Suite', () => {
       const manualTranscript = 'Doctor: How long have you had this fever? Patient: Four days with severe headache.';
       launchWorkstationAndEnterManualConsultation(manualTranscript);
 
-      const generateBtn = screen.getByRole('button', { name: /Generate Bento SOAP Note/i });
+      const generateBtn = screen.getByRole('button', { name: /Generate SOAP Draft/i });
       fireEvent.click(generateBtn);
 
       await waitFor(() => {
@@ -110,7 +110,7 @@ describe('Clinical AI Resilience & Online-Only Edge-Case Suite', () => {
       const manualTranscript = 'Patient has 3 days of cough and mild fever without shortness of breath.';
       const { nameInput, transcriptTextarea } = launchWorkstationAndEnterManualConsultation(manualTranscript, 'Asha Verma');
 
-      fireEvent.click(screen.getByRole('button', { name: /Generate Bento SOAP Note/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Generate SOAP Draft/i }));
 
       await waitFor(() => {
         expect(screen.getByRole('alert')).toBeInTheDocument();
@@ -133,7 +133,7 @@ describe('Clinical AI Resilience & Online-Only Edge-Case Suite', () => {
       const manualTranscript = 'Patient presents with ankle sprain after twisting foot yesterday.';
       const { transcriptTextarea } = launchWorkstationAndEnterManualConsultation(manualTranscript);
 
-      fireEvent.click(screen.getByRole('button', { name: /Generate Bento SOAP Note/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Generate SOAP Draft/i }));
 
       await waitFor(() => {
         expect(screen.getByRole('alert')).toBeInTheDocument();
@@ -159,7 +159,7 @@ describe('Clinical AI Resilience & Online-Only Edge-Case Suite', () => {
       const { transcriptTextarea } = launchWorkstationAndEnterManualConsultation(manualTranscript);
 
       // First attempt fails
-      fireEvent.click(screen.getByRole('button', { name: /Generate Bento SOAP Note/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Generate SOAP Draft/i }));
 
       await waitFor(() => {
         expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument();
@@ -221,7 +221,7 @@ describe('Clinical AI Resilience & Online-Only Edge-Case Suite', () => {
 
       expect(screen.getByText('visit.webm')).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: /Generate Bento SOAP Note/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Generate SOAP Draft/i }));
 
       await waitFor(() => {
         expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument();
@@ -289,7 +289,7 @@ describe('Clinical AI Resilience & Online-Only Edge-Case Suite', () => {
         />
       );
 
-      const generateBtn = screen.getByRole('button', { name: /Generate Bento SOAP Note/i });
+      const generateBtn = screen.getByRole('button', { name: /Generate SOAP Draft/i });
       expect(generateBtn).toBeDisabled();
 
       fireEvent.click(generateBtn);

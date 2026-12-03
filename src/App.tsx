@@ -11,17 +11,27 @@ import { PrintPrescriptionModal } from './components/PrintPrescriptionModal';
 import { EncounterHistoryModal } from './components/EncounterHistoryModal';
 import { ClinicAnalyticsModal } from './components/ClinicAnalyticsModal';
 import { SAMPLE_SCENARIOS } from './data/sampleScenarios';
-import { PatientInfo, SOAPNote, EncounterRecord } from './types';
-import { Sparkles, AlertCircle, FileText, CheckCircle2, RotateCcw, HeartPulse } from 'lucide-react';
-
+import {
+  PatientInfo,
+  SOAPNote,
+  EncounterRecord,
+  EncounterWorkflowStatus,
+  TranscriptComparison,
+  UserRole,
+} from './types';
+import { Sparkles, AlertCircle, RotateCcw, HeartPulse, ShieldCheck } from 'lucide-react';
 import { checkDrugInteractions } from './utils/drugInteractionChecker';
 import { FHIRExportModal } from './components/soap-note';
-
-const STORAGE_KEY = 'medscribe_lite_encounters_v1';
+import { apiClient, ApiError, getAuthToken } from './api/client';
+import { useTranslation } from './i18n';
 
 export default function App() {
+  const { t } = useTranslation();
   // Navigation view state: 'landing' | 'workstation'
   const [currentView, setCurrentView] = useState<'landing' | 'workstation'>('landing');
+  const [userRole, setUserRole] = useState<UserRole>('doctor');
+  const [activeEncounterId, setActiveEncounterId] = useState<string | undefined>(undefined);
+  const [workflowStatus, setWorkflowStatus] = useState<EncounterWorkflowStatus>('draft');
 
   // Default patient info
   const defaultPatientInfo: PatientInfo = {
@@ -40,31 +50,38 @@ export default function App() {
   const [selectedScenarioId, setSelectedScenarioId] = useState<string>(SAMPLE_SCENARIOS[0].id);
 
   const [soapNote, setSoapNote] = useState<SOAPNote | null>(null);
+  const [asrComparison, setAsrComparison] = useState<TranscriptComparison | null>(null);
+  const [isTranscribing, setIsTranscribing] = useState<boolean>(false);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [lastAudioSubmission, setLastAudioSubmission] = useState<{ base64: string; mimeType: string } | undefined>(undefined);
 
   // Modals state
   const [activeModal, setActiveModal] = useState<'history' | 'analytics' | 'print' | 'fhir' | null>(null);
 
-  // Saved encounters history in localStorage
-  const [encounters, setEncounters] = useState<EncounterRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  // Server-backed encounter list (no patient PHI persisted in localStorage)
+  const [encounters, setEncounters] = useState<EncounterRecord[]>([]);
 
-  // Save encounters array to localStorage
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(encounters));
-    } catch (e) {
-      console.error('Failed to save encounters to localStorage:', e);
-    }
-  }, [encounters]);
+    const hasSessionToken = Boolean(getAuthToken());
+    if (!hasSessionToken) return;
+
+    let mounted = true;
+    apiClient
+      .listEncounters()
+      .then((records) => {
+        if (mounted && Array.isArray(records)) {
+          setEncounters(records);
+        }
+      })
+      .catch(() => {
+        // Standalone session without active authenticated backend starts empty
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [activeModal]);
 
   // Load a sample scenario
   const handleSelectScenario = (scenarioId: string) => {
@@ -74,7 +91,10 @@ export default function App() {
     setSelectedScenarioId(scenario.id);
     setPatientInfo(scenario.patientInfo);
     setTranscript(scenario.transcript);
+    setAsrComparison(null);
+    setActiveEncounterId(undefined);
     setErrorMessage(null);
+    setStatusNotice(null);
   };
 
   // Reset Form
@@ -92,43 +112,66 @@ export default function App() {
     setTranscript('');
     setSelectedScenarioId('');
     setSoapNote(null);
+    setAsrComparison(null);
+    setActiveEncounterId(undefined);
+    setWorkflowStatus('draft');
     setErrorMessage(null);
+    setStatusNotice(null);
     setLastAudioSubmission(undefined);
   };
 
-  // Generate SOAP Note via online API
+  // Transcribe audio via online ASR service
+  const handleTranscribeAudioFile = async (payload: { file?: File; base64: string; mimeType: string }) => {
+    setIsTranscribing(true);
+    setErrorMessage(null);
+    try {
+      const result = await apiClient.transcribeAudio({
+        encounterId: activeEncounterId,
+        file: payload.file,
+        audioBase64: payload.file ? undefined : payload.base64,
+        audioMimeType: payload.mimeType,
+      });
+      setAsrComparison(result);
+      if (result.rawText) {
+        setTranscript(result.rawText);
+      }
+    } catch {
+      setErrorMessage(
+        'Unable to transcribe audio via the online ASR service. Please check your connection and try again.'
+      );
+    } finally {
+      setIsTranscribing(false);
+    }
+  };
+
+  // Generate SOAP Draft via online API
   const handleGenerateSOAP = async (audioData?: { base64: string; mimeType: string }) => {
     setIsGenerating(true);
     setErrorMessage(null);
+    setStatusNotice(null);
     setSoapNote(null);
     setLastAudioSubmission(audioData);
 
     try {
-      const response = await fetch('/api/medscribe/generate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          patientInfo,
-          transcript,
-          audioBase64: audioData?.base64,
-          audioMimeType: audioData?.mimeType,
-        }),
+      const generatedData = await apiClient.generateSOAP({
+        encounterId: activeEncounterId,
+        patientInfo,
+        transcript,
+        audioBase64: audioData?.base64,
+        audioMimeType: audioData?.mimeType,
       });
 
-      if (!response.ok) {
-        throw new Error(`HTTP_${response.status}`);
+      const nextStatus: EncounterWorkflowStatus = generatedData.workflow_status || 'draft';
+      setSoapNote({
+        ...generatedData,
+        workflow_status: nextStatus,
+        version: generatedData.version ?? 1,
+      });
+      setWorkflowStatus(nextStatus);
+      if (generatedData.transcript_comparison) {
+        setAsrComparison(generatedData.transcript_comparison);
       }
 
-      const generatedData: SOAPNote = await response.json();
-      if (!generatedData || typeof generatedData !== 'object' || !generatedData.subjective || !generatedData.assessment) {
-        throw new Error('INVALID_RESPONSE_PAYLOAD');
-      }
-
-      setSoapNote(generatedData);
-
-      // Auto-scroll to SOAP result
       setTimeout(() => {
         const soapElem = document.getElementById('soap-result-anchor');
         if (soapElem) {
@@ -137,49 +180,144 @@ export default function App() {
       }, 150);
     } catch {
       setErrorMessage(
-        'Unable to generate SOAP note from the online clinical service. Your transcript and patient details have been preserved—please check your connection and try again.'
+        'Unable to generate SOAP draft from the online clinical service. Your transcript and patient details have been preserved—please check your connection and try again.'
       );
     } finally {
       setIsGenerating(false);
     }
   };
 
-  // Save current encounter to localStorage history
-  const handleSaveEncounter = () => {
+  // Save current encounter draft version to server-backed history
+  const handleSaveEncounter = async () => {
     if (!soapNote) return;
+    setErrorMessage(null);
 
-    const newRecord: EncounterRecord = {
-      id: `enc-${Date.now()}`,
-      timestamp: new Date().toISOString(),
-      patientInfo,
-      transcript,
-      soapNote,
-      status: 'finalized',
-    };
+    try {
+      let targetEncounterId = activeEncounterId;
+      let savedRecord: EncounterRecord;
 
-    setEncounters((prev) => [newRecord, ...prev]);
-    alert('Encounter saved successfully to clinic local records!');
+      if (!targetEncounterId) {
+        savedRecord = await apiClient.createEncounter({
+          patientInfo,
+          transcript,
+          encounterType: patientInfo.encounterType,
+        });
+        targetEncounterId = savedRecord.id;
+        setActiveEncounterId(targetEncounterId);
+      }
+
+      const savedVersion = await apiClient.saveVersion(targetEncounterId, {
+        soapNote: {
+          ...soapNote,
+          workflow_status: workflowStatus,
+        },
+        status: workflowStatus,
+      });
+
+      const updatedNote: SOAPNote = {
+        ...soapNote,
+        workflow_status: savedVersion.status || workflowStatus,
+        version: savedVersion.version ?? soapNote.version ?? 1,
+        version_id: savedVersion.versionId,
+      };
+      setSoapNote(updatedNote);
+
+      const recordToAdd: EncounterRecord = {
+        id: targetEncounterId,
+        timestamp: new Date().toISOString(),
+        patientInfo,
+        transcript,
+        soapNote: updatedNote,
+        status: updatedNote.workflow_status || 'draft',
+      };
+      setEncounters((prev) => [recordToAdd, ...prev.filter((e) => e.id !== recordToAdd.id)]);
+      setStatusNotice('Encounter version saved to server.');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setErrorMessage('Sign in to save encounters to the server repository.');
+        return;
+      }
+      setErrorMessage('Unable to sync encounter to the server right now. Draft remains open on screen.');
+    }
   };
 
-  // Load an existing encounter from history
+  const handleSubmitForReview = () => {
+    if (!soapNote) return;
+    setWorkflowStatus('in_review');
+    setSoapNote({ ...soapNote, workflow_status: 'in_review' });
+    setStatusNotice('Encounter draft submitted for clinician review.');
+  };
+
+  const handleApproveNote = async () => {
+    if (!soapNote) return;
+    if (userRole !== 'doctor' && userRole !== 'admin') {
+      setErrorMessage('Only a clinician (doctor or admin) can approve an encounter.');
+      return;
+    }
+
+    if (activeEncounterId) {
+      try {
+        await apiClient.approveEncounter(activeEncounterId, {
+          versionId: soapNote.version_id,
+        });
+      } catch {
+        setErrorMessage('Failed to record server approval. Check clinician credentials.');
+        return;
+      }
+    }
+
+    setWorkflowStatus('approved');
+    setSoapNote({ ...soapNote, workflow_status: 'approved' });
+    setStatusNotice('Clinical note approved and locked as finalized version.');
+  };
+
+  const handleRejectNote = async () => {
+    if (!soapNote) return;
+    if (userRole !== 'doctor' && userRole !== 'admin') {
+      setErrorMessage('Only a clinician (doctor or admin) can return an encounter for correction.');
+      return;
+    }
+
+    if (activeEncounterId) {
+      try {
+        await apiClient.rejectEncounter(activeEncounterId, {
+          reason: 'Returned by reviewing clinician for transcript/claim correction.',
+          versionId: soapNote.version_id,
+        });
+      } catch {
+        setErrorMessage('Failed to record return for correction on server.');
+        return;
+      }
+    }
+
+    setWorkflowStatus('rejected');
+    setSoapNote({ ...soapNote, workflow_status: 'rejected' });
+    setStatusNotice('Encounter returned for correction.');
+  };
+
+  // Load an existing encounter from server history
   const handleLoadEncounterFromHistory = (record: EncounterRecord) => {
+    setActiveEncounterId(record.id);
     setPatientInfo(record.patientInfo);
     setTranscript(record.transcript);
     setSoapNote(record.soapNote);
+    setWorkflowStatus(record.soapNote?.workflow_status || (record.status as EncounterWorkflowStatus) || 'draft');
     setActiveModal(null);
   };
 
-  // Delete an encounter from history
-  const handleDeleteEncounter = (id: string) => {
+  // Delete an encounter from server history
+  const handleDeleteEncounter = async (id: string) => {
+    try {
+      await apiClient.deleteEncounter(id);
+    } catch {
+      // Allow clearing from active view if unauthenticated
+    }
     setEncounters((prev) => prev.filter((e) => e.id !== id));
   };
 
-  // Clear all encounters
+  // Clear local view cache (does not store PHI in localStorage)
   const handleClearAllEncounters = () => {
-    if (confirm('Are you sure you want to clear all saved encounter records?')) {
-      setEncounters([]);
-      localStorage.removeItem(STORAGE_KEY);
-    }
+    setEncounters([]);
   };
 
   if (currentView === 'landing') {
@@ -193,7 +331,6 @@ export default function App() {
         onOpenHistory={() => setActiveModal('history')}
         onOpenAnalytics={() => setActiveModal('analytics')}
         onSelectSampleScenario={() => {
-          // Cycle or open first scenario
           handleSelectScenario(SAMPLE_SCENARIOS[0].id);
         }}
         onNavigateToLanding={() => setCurrentView('landing')}
@@ -203,23 +340,57 @@ export default function App() {
 
       {/* Main Workspace Body */}
       <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* Banner / Low Resource Primary Care Intro */}
+        {/* Banner / Low Resource Primary Care Intro + Active Clinician Role Selector */}
         <div id="intro-banner" className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center space-x-2">
               <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse"></span>
-              <h2 className="font-bold text-base text-slate-800 tracking-tight">Clinical Documentation & Safety Engine</h2>
+              <h2 className="font-bold text-base text-slate-800 tracking-tight">{t.banner.title}</h2>
             </div>
             <p className="text-xs text-slate-500 max-w-2xl leading-relaxed">
-              Transform consultation transcripts into verified SOAP notes, ICD-10/CPT coding, and safety alerts. Built for low-resource primary care clinics.
+              {t.banner.subtitle}
             </p>
           </div>
 
-          <div className="flex items-center space-x-2 text-xs text-blue-700 bg-blue-50 px-3 py-2 rounded-xl border border-blue-100 font-semibold">
-            <HeartPulse className="w-4 h-4 text-blue-600 shrink-0" />
-            <span>100% Fact Extraction Guardrails</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center space-x-2 text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+              <span>Role:</span>
+              <select
+                aria-label="Active User Role"
+                value={userRole}
+                onChange={(e) => setUserRole(e.target.value as UserRole)}
+                className="bg-transparent text-slate-800 font-bold focus:outline-none"
+              >
+                <option value="doctor">Doctor</option>
+                <option value="nurse">Nurse</option>
+                <option value="chw">CHW</option>
+                <option value="admin">Admin</option>
+              </select>
+            </label>
+
+            <div className="flex items-center space-x-2 text-xs text-blue-700 bg-blue-50 px-3 py-2 rounded-xl border border-blue-100 font-semibold">
+              <HeartPulse className="w-4 h-4 text-blue-600 shrink-0" />
+              <span>{t.banner.guardrails}</span>
+            </div>
           </div>
         </div>
+
+        {/* Status Confirmation Banner */}
+        {statusNotice && (
+          <div id="status-banner" className="bg-emerald-50 border border-emerald-200 text-emerald-900 p-3.5 rounded-2xl text-xs flex items-center justify-between gap-3">
+            <div className="flex items-center space-x-2 font-semibold">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>{statusNotice}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setStatusNotice(null)}
+              className="text-emerald-700 font-bold cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* Error Alert Message */}
         {errorMessage && (
@@ -263,6 +434,9 @@ export default function App() {
           onChangeTranscript={setTranscript}
           onSelectScenario={handleSelectScenario}
           onGenerateSOAP={handleGenerateSOAP}
+          onTranscribeAudioFile={handleTranscribeAudioFile}
+          asrComparison={asrComparison}
+          isTranscribing={isTranscribing}
           isGenerating={isGenerating}
           selectedScenarioId={selectedScenarioId}
         />
@@ -273,7 +447,6 @@ export default function App() {
         {/* SOAP Note Output & Safety Panels */}
         {soapNote || isGenerating ? (
           <div className="space-y-6 pt-2">
-            {/* Safety Alerts Panel */}
             {soapNote && (() => {
               const dbAlerts = checkDrugInteractions(
                 soapNote.plan?.prescriptions || [],
@@ -298,20 +471,30 @@ export default function App() {
               );
             })()}
 
-            {/* SOAP Note View */}
             <SOAPNoteView
               soapNote={soapNote}
               isGenerating={isGenerating}
+              workflowStatus={workflowStatus}
+              version={soapNote?.version}
+              userRole={userRole}
               onUpdateSOAP={(updated) => setSoapNote(updated)}
               onOpenPrintPrescription={() => setActiveModal('print')}
               onOpenFHIR={() => setActiveModal('fhir')}
               onSaveEncounter={handleSaveEncounter}
+              onSubmitForReview={handleSubmitForReview}
+              onApproveNote={handleApproveNote}
+              onRejectNote={handleRejectNote}
             />
 
-            {/* Billing & Coding Suggestions Panel */}
             {soapNote && (
               <BillingCodingPanel
                 billingSuggestions={soapNote.billing_suggestions || { icd_10_codes: [], cpt_codes: [] }}
+                onUpdateBilling={(updatedBilling) =>
+                  setSoapNote({
+                    ...soapNote,
+                    billing_suggestions: updatedBilling,
+                  })
+                }
               />
             )}
           </div>
@@ -320,9 +503,9 @@ export default function App() {
             <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center mx-auto">
               <Sparkles className="w-6 h-6" />
             </div>
-            <h3 className="font-bold text-slate-800 text-sm">Clinical Safety Copilot Ready</h3>
+            <h3 className="font-bold text-slate-800 text-sm">{t.emptyState.title}</h3>
             <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-              Enter or dictate a patient consultation transcript above, or click one of the pre-loaded clinical scenarios (e.g. Malaria, Diabetes, Pediatrics) to generate verified SOAP notes with automatic drug interaction and clinical safety guardrail auditing.
+              {t.emptyState.text}
             </p>
           </div>
         )}
@@ -332,11 +515,11 @@ export default function App() {
       <footer id="app-footer" className="border-t border-slate-200 bg-white py-4 mt-8 text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <p>© MedScribe Lite • Primary Care AI Clinical Assistant</p>
-          <p className="text-[11px] text-slate-400 font-medium">Powered by Gemini 3.6 Flash • Bento Grid Edition</p>
+          <p className="text-[11px] text-slate-400 font-medium">Online Clinical API • Evidence-Gated SOAP Workflow</p>
         </div>
       </footer>
 
-      {/* Modals with AnimatePresence exit animations */}
+      {/* Modals */}
       <AnimatePresence>
         {activeModal === 'print' && soapNote && (
           <PrintPrescriptionModal

@@ -81,7 +81,23 @@ export const AssessmentSection: React.FC<AssessmentSectionProps> = ({
 
         <div>
           <label className="block text-slate-500 text-[10px] uppercase font-bold tracking-wider mb-1">Differential Diagnoses:</label>
-          {assessment.differential_diagnoses?.length > 0 ? (
+          {isEditing ? (
+            <textarea
+              rows={4}
+              value={(assessment.differential_diagnoses || []).join(', ')}
+              onChange={(e) =>
+                onChange({
+                  ...assessment,
+                  differential_diagnoses: e.target.value
+                    .split(',')
+                    .map((item) => item.trim())
+                    .filter(Boolean),
+                })
+              }
+              placeholder="Comma-separated differential diagnoses"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-800 text-xs font-medium focus:bg-white"
+            />
+          ) : assessment.differential_diagnoses?.length > 0 ? (
             <ul className="space-y-2">
               {assessment.differential_diagnoses.map((diff, idx) => (
                 <li key={idx} className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-slate-800 font-semibold text-xs flex items-center space-x-2">

@@ -151,7 +151,8 @@ describe('Component Smoke Tests', () => {
         billingSuggestions={mockSOAPNote.billing_suggestions}
       />
     );
-    expect(screen.getByText(/Automated Billing & Coding Suggestions/i)).toBeInTheDocument();
+    expect(screen.getByText(/Billing & Coding Suggestions/i)).toBeInTheDocument();
+    expect(screen.getByText(/Verify before billing/i)).toBeInTheDocument();
     expect(screen.getByText('B54')).toBeInTheDocument();
   });
 

@@ -97,28 +97,28 @@ export const EncounterHistoryModal: React.FC<EncounterHistoryModalProps> = ({
         transition={{ duration: 0.15 }}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-800/80">
+        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
           <div className="flex items-center space-x-2">
-            <History className="w-5 h-5 text-teal-400" />
-            <h3 id="encounter-history-title" className="font-bold text-base text-slate-100">
+            <History className="w-5 h-5 text-blue-600" />
+            <h3 id="encounter-history-title" className="font-bold text-base text-slate-800">
               Saved Clinical Encounters History
             </h3>
-            <span className="text-xs bg-teal-950 text-teal-300 px-2 py-0.5 rounded border border-teal-800 font-bold">
-              {encounters.length} Saved
+            <span className="badge-brand text-xs">
+              {encounters.length} Server-Backed
             </span>
           </div>
 
           <button
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 focus:ring-offset-slate-900 transition-colors"
+            className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-500 hover:text-slate-800 cursor-pointer transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Search Bar */}
-        <div className="p-4 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="p-4 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
@@ -126,22 +126,22 @@ export const EncounterHistoryModal: React.FC<EncounterHistoryModalProps> = ({
               placeholder="Search by patient name, diagnosis, or date..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-slate-100 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/30 transition-all"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-slate-800 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
             />
           </div>
 
           {encounters.length > 0 && (
             <button
               onClick={onClearAll}
-              className="text-xs text-rose-400 hover:text-rose-300 bg-rose-950/40 border border-rose-800/50 px-3 py-2 rounded-lg transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-rose-500/50"
+              className="text-xs text-rose-700 hover:text-rose-800 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl transition-colors cursor-pointer font-semibold"
             >
-              Clear All Encounters
+              Clear View
             </button>
           )}
         </div>
 
         {/* Encounters List */}
-        <div className="p-4 overflow-y-auto space-y-3 flex-1 bg-slate-950/50">
+        <div className="p-4 overflow-y-auto space-y-3 flex-1 bg-slate-50/70">
           {filtered.length > 0 ? (
             filtered.map((enc) => {
               const formattedDate = new Date(enc.timestamp).toLocaleString('en-US', {
@@ -155,23 +155,26 @@ export const EncounterHistoryModal: React.FC<EncounterHistoryModalProps> = ({
               return (
                 <div
                   key={enc.id}
-                  className="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs transition-colors shadow-sm"
+                  className="bg-white border border-slate-200 hover:border-blue-300 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs transition-colors shadow-2xs"
                 >
                   <div className="space-y-1">
-                    <div className="flex items-center space-x-2">
-                      <span className="font-bold text-sm text-slate-100">{enc.patientInfo?.name || 'Unspecified Patient'}</span>
-                      <span className="text-[11px] text-teal-300 bg-teal-950 px-2 py-0.5 rounded border border-teal-800/60 font-semibold">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-sm text-slate-800">{enc.patientInfo?.name || 'Unspecified Patient'}</span>
+                      <span className="badge-brand text-[11px]">
                         {enc.patientInfo?.age}y {enc.patientInfo?.sex}
+                      </span>
+                      <span className={enc.status === 'approved' || enc.status === 'finalized' ? 'badge-success text-[10px]' : 'badge-warning text-[10px]'}>
+                        {enc.status === 'approved' || enc.status === 'finalized' ? 'Approved' : enc.status}
                       </span>
                     </div>
 
-                    <p className="text-amber-300 font-semibold">
+                    <p className="text-indigo-700 font-semibold">
                       Diagnosis: {enc.soapNote?.assessment?.primary_diagnosis || 'Unspecified'}
                     </p>
 
-                    <div className="flex items-center space-x-3 text-slate-400 text-[11px]">
+                    <div className="flex items-center space-x-3 text-slate-500 text-[11px]">
                       <span className="flex items-center space-x-1">
-                        <Calendar className="w-3 h-3 text-slate-500" />
+                        <Calendar className="w-3 h-3 text-slate-400" />
                         <span>{formattedDate}</span>
                       </span>
                       <span>•</span>
@@ -182,7 +185,7 @@ export const EncounterHistoryModal: React.FC<EncounterHistoryModalProps> = ({
                   <div className="flex items-center space-x-2 self-end sm:self-auto">
                     <button
                       onClick={() => onLoadEncounter(enc)}
-                      className="btn-teal focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 focus:ring-offset-slate-900"
+                      className="btn-primary py-1.5 px-3 text-xs"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                       <span>Load Note</span>
@@ -190,8 +193,8 @@ export const EncounterHistoryModal: React.FC<EncounterHistoryModalProps> = ({
 
                     <button
                       onClick={() => onDeleteEncounter(enc.id)}
-                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-rose-400 border border-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-rose-400"
-                      title="Delete saved encounter"
+                      className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 cursor-pointer"
+                      title="Delete encounter"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -201,9 +204,9 @@ export const EncounterHistoryModal: React.FC<EncounterHistoryModalProps> = ({
             })
           ) : (
             <div className="text-center py-12 text-slate-500 space-y-2">
-              <FileText className="w-8 h-8 text-slate-600 mx-auto" />
-              <p className="text-slate-400 font-medium">No clinical encounters match your search.</p>
-              <p className="text-xs text-slate-600">Generated SOAP notes saved to your clinic device will appear here.</p>
+              <FileText className="w-8 h-8 text-slate-400 mx-auto" />
+              <p className="text-slate-700 font-medium">No clinical encounters match your search.</p>
+              <p className="text-xs text-slate-500">Server-backed encounters synced from the clinical API will appear here.</p>
             </div>
           )}
         </div>

@@ -100,10 +100,10 @@ export const ClinicAnalyticsModal: React.FC<ClinicAnalyticsModalProps> = ({ enco
         transition={{ duration: 0.15 }}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-800/80">
+        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
           <div className="flex items-center space-x-2">
-            <BarChart3 className="w-5 h-5 text-teal-400" />
-            <h3 id="analytics-modal-title" className="font-bold text-base text-slate-100">
+            <BarChart3 className="w-5 h-5 text-blue-600" />
+            <h3 id="analytics-modal-title" className="font-bold text-base text-slate-800">
               Clinic Documentation & Impact Analytics
             </h3>
           </div>
@@ -111,50 +111,50 @@ export const ClinicAnalyticsModal: React.FC<ClinicAnalyticsModalProps> = ({ enco
           <button
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 focus:ring-offset-slate-900 transition-colors"
+            className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-500 hover:text-slate-800 cursor-pointer transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto space-y-6 text-xs sm:text-sm bg-slate-950">
+        <div className="p-6 overflow-y-auto space-y-6 text-xs sm:text-sm bg-slate-50/60">
           {/* Top Key Metrics Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="bg-slate-900 p-4 rounded-xl border border-slate-800 flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-lg bg-teal-950 border border-teal-800 text-teal-400 flex items-center justify-center font-bold">
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 flex items-center space-x-3 shadow-2xs">
+              <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center font-bold">
                 <FileCheck className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-slate-400 text-xs font-semibold">Total Encounters</p>
-                <p className="text-xl font-bold text-slate-100">{totalEncounters}</p>
+                <p className="text-slate-500 text-xs font-semibold">Total Encounters</p>
+                <p className="text-xl font-bold text-slate-900">{totalEncounters}</p>
               </div>
             </div>
 
-            <div className="bg-slate-900 p-4 rounded-xl border border-slate-800 flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-lg bg-emerald-950 border border-emerald-800 text-emerald-400 flex items-center justify-center font-bold">
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 flex items-center space-x-3 shadow-2xs">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center font-bold">
                 <Clock className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-slate-400 text-xs font-semibold">Clinician Time Saved</p>
-                <p className="text-xl font-bold text-emerald-400">{hoursSaved} <span className="text-xs font-medium text-slate-400">hrs</span></p>
+                <p className="text-slate-500 text-xs font-semibold">Clinician Time Saved</p>
+                <p className="text-xl font-bold text-emerald-700">{hoursSaved} <span className="text-xs font-medium text-slate-500">hrs</span></p>
               </div>
             </div>
 
-            <div className="bg-slate-900 p-4 rounded-xl border border-slate-800 flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-lg bg-amber-950 border border-amber-800 text-amber-400 flex items-center justify-center font-bold">
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 flex items-center space-x-3 shadow-2xs">
+              <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center font-bold">
                 <ShieldAlert className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-slate-400 text-xs font-semibold">Safety Flags Audited</p>
-                <p className="text-xl font-bold text-amber-300">{totalAlertsIntercepted}</p>
+                <p className="text-slate-500 text-xs font-semibold">Safety Flags Audited</p>
+                <p className="text-xl font-bold text-amber-700">{totalAlertsIntercepted}</p>
               </div>
             </div>
           </div>
 
           {/* Primary Diagnoses Breakdown */}
-          <div className="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-3">
-            <h4 className="font-bold text-sm text-slate-200 flex items-center justify-between">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3 shadow-2xs">
+            <h4 className="font-bold text-sm text-slate-800 flex items-center justify-between">
               <span>Top Clinical Conditions Documented</span>
               <span className="text-slate-500 text-xs font-normal">Primary Care Volume</span>
             </h4>
@@ -166,12 +166,12 @@ export const ClinicAnalyticsModal: React.FC<ClinicAnalyticsModalProps> = ({ enco
                   return (
                     <div key={idx} className="space-y-1">
                       <div className="flex justify-between text-xs">
-                        <span className="font-semibold text-slate-300 truncate max-w-[280px]">{diag}</span>
-                        <span className="text-teal-400 font-bold">{count} patient{count > 1 ? 's' : ''} ({percentage}%)</span>
+                        <span className="font-semibold text-slate-700 truncate max-w-[280px]">{diag}</span>
+                        <span className="text-blue-700 font-bold">{count} patient{count > 1 ? 's' : ''} ({percentage}%)</span>
                       </div>
-                      <div className="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                      <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
                         <div
-                          className="h-full bg-gradient-to-r from-teal-500 to-emerald-400 rounded-full"
+                          className="h-full bg-gradient-to-r from-blue-500 to-teal-500 rounded-full"
                           style={{ width: `${Math.max(percentage, 5)}%` }}
                         ></div>
                       </div>
@@ -185,12 +185,12 @@ export const ClinicAnalyticsModal: React.FC<ClinicAnalyticsModalProps> = ({ enco
           </div>
 
           {/* Low-Resource Primary Care Impact Summary */}
-          <div className="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-2 text-xs">
-            <h4 className="font-bold text-sm text-teal-300 flex items-center space-x-1.5">
-              <Award className="w-4 h-4 text-teal-400" />
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-2 text-xs shadow-2xs">
+            <h4 className="font-bold text-sm text-blue-700 flex items-center space-x-1.5">
+              <Award className="w-4 h-4 text-blue-600" />
               <span>Low-Resource Clinic Impact Statement</span>
             </h4>
-            <p className="text-slate-300 leading-relaxed">
+            <p className="text-slate-600 leading-relaxed">
               In low-resource primary care clinics where clinicians handle up to 40+ consultations per day, administrative burden consumes up to 40% of consultation time. By reducing SOAP note creation from 15 minutes to under 2 minutes, MedScribe Lite empowers rural healthcare workers to dedicate maximum time to patient care.
             </p>
           </div>

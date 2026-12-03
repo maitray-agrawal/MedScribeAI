@@ -1,3 +1,76 @@
+export type UserRole = 'doctor' | 'nurse' | 'chw' | 'admin';
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  clinicId?: string;
+  clinicName?: string;
+}
+
+export interface AuthSession {
+  authenticated: boolean;
+  user: AuthUser | null;
+  token?: string;
+  expiresAt?: string;
+}
+
+export type EncounterWorkflowStatus =
+  | 'intake'
+  | 'draft'
+  | 'in_review'
+  | 'approved'
+  | 'rejected';
+
+export type ClinicalVerificationLabel =
+  | 'SUPPORTED'
+  | 'CONTRADICTED'
+  | 'NOT_ESTABLISHED';
+
+export interface EvidenceSpan {
+  id?: string;
+  section?: 'subjective' | 'objective' | 'assessment' | 'plan' | string;
+  field?: string;
+  claim: string;
+  label: ClinicalVerificationLabel;
+  transcriptQuote?: string;
+  startOffset?: number;
+  endOffset?: number;
+  reason?: string;
+  confidenceScore?: number;
+}
+
+export type UncertainSpanCategory =
+  | 'medication'
+  | 'dosage'
+  | 'allergy'
+  | 'vital'
+  | 'negation'
+  | 'foreign_script'
+  | string;
+
+export interface TranscriptUncertainSpan {
+  id?: string;
+  text: string;
+  normalizedText?: string;
+  category: UncertainSpanCategory;
+  startOffset?: number;
+  endOffset?: number;
+  reason?: string;
+  confidence?: number;
+}
+
+export interface TranscriptComparison {
+  rawText: string;
+  normalizedText: string;
+  language: string;
+  script: string;
+  uncertainSpans: TranscriptUncertainSpan[];
+  warnings: string[];
+  manualReviewRequired: boolean;
+}
+
 export interface PatientInfo {
   id?: string;
   name: string;
@@ -63,6 +136,12 @@ export interface BillingSuggestions {
   cpt_codes: CPTCode[];
 }
 
+export interface BillingSuggestionState extends BillingSuggestions {
+  verifiedByClinician: boolean;
+  verifiedBy?: string;
+  verifiedAt?: string;
+}
+
 export interface SafetyAlert {
   type: 'Drug Interaction' | 'Allergy Alert' | 'Missing Info' | 'Red Flag' | string;
   severity: 'High' | 'Medium' | 'Low';
@@ -94,19 +173,62 @@ export interface SOAPNote {
   assessment: Assessment;
   plan: Plan;
   billing_suggestions?: BillingSuggestions;
+  billing_state?: BillingSuggestionState;
   safety_alerts?: SafetyAlert[];
   meta?: MetaInfo;
   documentation_confidence?: DocumentationConfidence;
+  evidence_spans?: EvidenceSpan[];
+  transcript_comparison?: TranscriptComparison;
+  workflow_status?: EncounterWorkflowStatus;
+  version?: number;
+  version_id?: string;
+  content_hash?: string;
+}
+
+export interface SOAPVersionRecord {
+  version: number;
+  versionId: string;
+  hash?: string;
+  createdAt: string;
+  createdBy?: string;
+  createdByRole?: UserRole;
+  status: EncounterWorkflowStatus;
+  soapNote: SOAPNote;
+  reviewComment?: string;
 }
 
 export interface EncounterRecord {
   id: string;
   timestamp: string;
+  patientId?: string;
+  clinicId?: string;
   patientInfo: PatientInfo;
+  encounterType?: string;
   transcript: string;
   soapNote: SOAPNote;
-  status: 'draft' | 'finalized';
+  status: EncounterWorkflowStatus | 'finalized';
+  workflowStatus?: EncounterWorkflowStatus;
+  currentVersion?: number;
+  versionId?: string;
+  contentHash?: string;
+  versions?: SOAPVersionRecord[];
+  transcriptComparison?: TranscriptComparison;
+  evidenceSpans?: EvidenceSpan[];
+  approvedBy?: string;
+  approvedAt?: string;
+  rejectionReason?: string;
   notesEdited?: boolean;
+}
+
+export interface AuditEventRecord {
+  id: string;
+  encounterId?: string;
+  actorId?: string;
+  actorName?: string;
+  actorRole?: UserRole;
+  action: string;
+  timestamp: string;
+  details?: Record<string, unknown>;
 }
 
 export interface SampleScenario {

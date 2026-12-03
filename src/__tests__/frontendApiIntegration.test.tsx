@@ -643,4 +643,135 @@ describe('A5 Post-Merge Frontend/API Integration & Clinical Safety Suite (Mocked
 
     expect(fetchSpy).toHaveBeenCalledTimes(4);
   });
+
+  it('14. signs in via AuthModal, preserves failed audio transcribe retry, and triggers Extract & Verify Claims in UI', async () => {
+    class MockFileReader {
+      result = 'data:audio/webm;base64,AUDIOTRANSMOCK==';
+      onload: null | (() => void) = null;
+      readAsDataURL() {
+        if (this.onload) this.onload();
+      }
+    }
+    vi.stubGlobal('FileReader', MockFileReader);
+
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      // 1. Login
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          token: 'jwt-sprint-token',
+          user: { id: 'doc-1', email: 'doc@clinic.org', fullName: 'Dr. Test', role: 'doctor', clinicId: 'clinic-1' },
+        }),
+      } as Response)
+      // 2. Auto listEncounters after login + modal close effect
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ encounters: [] }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ encounters: [] }),
+      } as Response)
+      // 3. First audio transcribe fails 500
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        json: async () => ({ error: 'ASR worker cold' }),
+      } as Response)
+      // 4. Retry audio transcribe succeeds
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          rawText: 'Patient reports dry cough for 2 days',
+          normalizedText: 'Patient reports dry cough for 2 days',
+          language: 'en',
+          script: 'Latin',
+          manualReviewRequired: true,
+        }),
+      } as Response)
+      // 5. Generate SOAP draft (v1 pipeline because token exists)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          soapNote: draftSoapFixture,
+          workflow_status: 'draft',
+          version: 1,
+        }),
+      } as Response)
+      // 6. Extract IE candidates
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{ conceptName: 'Dry cough', conceptCode: 'R05', isCandidateOnly: true }],
+        }),
+      } as Response)
+      // 7. Verify Claims
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          evidenceSpans: [
+            {
+              section: 'subjective',
+              field: 'subjective.chief_complaint',
+              claim: 'Fever and dry cough for 3 days',
+              label: 'SUPPORTED',
+              transcriptQuote: 'dry cough for 2 days',
+            },
+          ],
+          safetyAlerts: [],
+        }),
+      } as Response);
+
+    render(<App />);
+    fireEvent.click(screen.getAllByRole('button', { name: /Launch Workstation/i })[0]);
+
+    // Sign In
+    fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+    fireEvent.change(screen.getByLabelText(/Clinician Email/i), { target: { value: 'doc@clinic.org' } });
+    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'Password123!' } });
+    fireEvent.click(document.getElementById('btn-auth-submit')!);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Signed in as Dr\. Test/i)).toBeInTheDocument();
+    });
+
+    // Audio upload + failed transcribe -> Retry retries transcription cleanly
+    const fileInput = document.querySelector('input[type="file"][accept="audio/*"]') as HTMLInputElement;
+    const file = new File(['audio'], 'consult.webm', { type: 'audio/webm' });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(document.getElementById('btn-transcribe-audio')).toBeInTheDocument();
+    });
+    fireEvent.click(document.getElementById('btn-transcribe-audio')!);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Retry/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/ASR Transcript Preview \(Raw vs Normalized\)/i)).toBeInTheDocument();
+    });
+
+    // Generate SOAP + click Extract & Verify Claims inside EvidenceTab
+    fireEvent.click(screen.getByRole('button', { name: /Generate SOAP Draft/i }));
+    await waitFor(() => {
+      expect(document.getElementById('btn-verify-claims')).toBeInTheDocument();
+    });
+    fireEvent.click(document.getElementById('btn-verify-claims')!);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Extracted Clinical Concepts/i)).toBeInTheDocument();
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(8);
+  });
 });

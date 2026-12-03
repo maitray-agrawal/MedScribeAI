@@ -112,19 +112,21 @@ export class EncountersService {
     clientIp?: string
   ): Promise<void> {
     const encounter = await this.getAuthorizedEncounter(encounterId, actor);
-    const [versions, approvals] = await Promise.all([
+    const [versions, approvals, transcripts] = await Promise.all([
       this.store.listNoteVersions(encounter.id),
       this.store.listNoteApprovals(encounter.id),
+      this.store.listTranscripts(encounter.id),
     ]);
     if (
       encounter.status === 'approved' ||
       encounter.status === 'rejected' ||
       approvals.length > 0 ||
+      transcripts.length > 0 ||
       versions.some((v) => v.status === 'approved' || v.status === 'rejected')
     ) {
       throw new HttpError(
         409,
-        'Cannot delete an encounter that has an approved or formally adjudicated clinical note.',
+        'Cannot delete an encounter that has recorded transcripts, approvals, or adjudicated clinical notes.',
         'STALE_VERSION'
       );
     }

@@ -1,7 +1,7 @@
 # MedScribeAI (Codebase Package: `medscribe-lite`)
 
 > **Start Here:** Read [PROJECT_BRAIN.md](PROJECT_BRAIN.md) first, followed by [CHANGES.md](CHANGES.md) and the [docs/](docs/PRD.md) architecture & product suite.
-> **Approved Direction:** **ONLINE-ONLY APPLICATION.** Offline-first / browser-local engine / `localStorage` encounter storage currently present in the codebase are **`LEGACY`** and slated for removal/replacement (see [CHANGES.md](CHANGES.md)).
+> **Approved Direction:** **ONLINE-ONLY APPLICATION.** Offline engines and browser `localStorage` PHI persistence have been permanently removed (see [CHANGES.md](CHANGES.md)).
 
 > **AI-assisted primary care clinical documentation and safety assistant** transforming patient intake and consultation transcripts/audio into structured SOAP notes, deterministic drug interaction alerts, documentation confidence scores, ICD-10/CPT suggestions, and HL7 FHIR R4 bundles. *Clinical documentation assistant only — not an autonomous diagnostic or prescribing system.*
 
@@ -24,13 +24,12 @@
 
 ## 🌟 Current Implemented Features (`VERIFIED IMPLEMENTED`)
 
-- **Clinical Consultation Scribing**: Transforms manual transcripts, live Web Speech dictation (`en-US`), or uploaded audio files (up to 25 MB) via `POST /api/medscribe/generate` (`gemini-3.6-flash`) into structured SOAP notes (Subjective, Objective, Assessment, Plan).
+- **Clinical Consultation Scribing**: Supports both first-class **manual text entry** and **audio uploads (up to 10 MB / 16 MB JSON envelope)** via `/api/v1/*` and `/api/medscribe/generate` into structured SOAP notes (Subjective, Objective, Assessment, Plan).
 - **Pre-populated Synthetic Scenarios**: 6 sample clinical scenarios (5 English + 1 Spanish consultation) in [src/data/sampleScenarios.ts](src/data/sampleScenarios.ts).
-- **Deterministic Drug Interaction Engine**: Detects curated high/medium drug-drug interactions, drug-condition contraindications (9 rules in [src/data/drugInteractions.ts](src/data/drugInteractions.ts)), duplicate prescriptions, allergy conflicts, and unchecked medications.
-- **Documentation Confidence Scoring**: Displays overall and per-section completeness badges with reasoning tooltips and missing-information checklists.
-- **HL7 FHIR R4 JSON Export**: Client-side bundle generation (`Patient`, `Encounter`, `Condition`, `MedicationRequest`, `Composition`) in [src/utils/fhirConverter.ts](src/utils/fhirConverter.ts).
-- **ICD-10 & CPT Billing Suggestions**: Read-only AI coding suggestions with copy-to-clipboard (`BillingCodingPanel.tsx`). *(Making codes editable with "Verify before billing" is tracked in [CHANGES.md](CHANGES.md)).*
-- **Offline / Local Model Mode (`LEGACY`)**: Currently implemented via `src/utils/offlineLocalEngine.ts`, header toggle, and `localStorage` (`medscribe_lite_encounters_v1`). Retained only until replaced by online PostgreSQL persistence and online-only error handling.
+- **Clinical IE, Evidence Verification & Deterministic Drug Safety**: Claim-level transcript verification (`SUPPORTED` / `NOT_ESTABLISHED` / `CONTRADICTED`), curated drug-drug/allergy checks, and mandatory clinician review before approval.
+- **Doctor Approval Gate & Fail-Closed FHIR R4 Export**: Explicit `"AI Draft"` -> `in_review` -> Doctor Approve / Reject bound to `noteVersionId` and SHA-256 `contentHash`; FHIR export fails closed on unapproved versions or server errors.
+- **Editable ICD-10 & CPT Billing Suggestions**: Editable coding table marked `"Verify before billing"` (`BillingCodingPanel.tsx`).
+- **Online PostgreSQL & Stateless Inference Architecture**: Modular Express server ([server.ts](server.ts), `server/**`) with JWT/RBAC, PostgreSQL migrations (`migrations/001..004`), and stateless Python inference (`inference/**`). *(Live Neon DB execution, live Gemini/GPU runs, and clinician validation remain external verification prerequisites.)*
 
 ---
 
@@ -48,12 +47,7 @@
    ```
 
 2. **Configure environment variables**:
-   Create a `.env` file in the project root (see [.env.example](.env.example)) and export `GEMINI_API_KEY` in your environment:
-   ```env
-   GEMINI_API_KEY=your_gemini_api_key_here
-   APP_URL=http://localhost:3000
-   ```
-   *(Note: `server.ts` currently hardcodes port `3000` and does not invoke `dotenv.config()` directly.)*
+   Create a `.env` file in the project root (see [.env.example](.env.example)) and set at minimum `GEMINI_API_KEY` (and `DATABASE_URL` + `AUTH_SECRET` for PostgreSQL persistence & auth).
 
 3. **Run the development server**:
    ```bash
@@ -96,10 +90,10 @@
 
 ## 🔒 Security & Privacy
 
-MedScribeAI is currently a **synthetic/demonstration clinical documentation prototype** (see [SECURITY.md](SECURITY.md) and [docs/SECURITY_AND_CLINICAL_SAFETY.md](docs/SECURITY_AND_CLINICAL_SAFETY.md)):
-- `GEMINI_API_KEY` is isolated server-side in [server.ts](server.ts) and never bundled to the client.
-- Do **not** enter real Patient Health Information (PHI/PII) into the current build; browser `localStorage` persistence (`LEGACY`) is unencrypted and authentication/RBAC are not yet implemented.
-- Offline-first / zero-network mode (`src/utils/offlineLocalEngine.ts`) is **`LEGACY`** and deprecated under the approved **online-only** product direction.
+MedScribeAI is an **online-only AI-assisted clinical documentation platform** using synthetic test data in this repository (see [SECURITY.md](SECURITY.md) and [docs/SECURITY_AND_CLINICAL_SAFETY.md](docs/SECURITY_AND_CLINICAL_SAFETY.md)):
+- `GEMINI_API_KEY`, `DATABASE_URL`, and `AUTH_SECRET` are isolated server-side and never exposed to client code.
+- Zero patient PHI is persisted in browser `localStorage`; sessions hold tokens in memory only.
+- Independent clinician validation and formal regulatory compliance review are required before any live patient use.
 
 ---
 

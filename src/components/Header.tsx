@@ -1,12 +1,16 @@
 import React from 'react';
-import { Stethoscope, History, BarChart3, Wifi, Sparkles, Globe } from 'lucide-react';
+import { Stethoscope, History, BarChart3, Wifi, Sparkles, Globe, LogIn, LogOut } from 'lucide-react';
 import { useTranslation } from '../i18n';
+import type { AuthUser } from '../types';
 
 interface HeaderProps {
   onOpenHistory: () => void;
   onOpenAnalytics: () => void;
   onSelectSampleScenario: () => void;
   onNavigateToLanding?: () => void;
+  onOpenSignIn?: () => void;
+  onSignOut?: () => void;
+  authUser?: AuthUser | null;
   totalEncountersCount: number;
   safetyAlertsCount: number;
 }
@@ -16,6 +20,9 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenAnalytics,
   onSelectSampleScenario,
   onNavigateToLanding,
+  onOpenSignIn,
+  onSignOut,
+  authUser,
   totalEncountersCount,
 }) => {
   const { language, setLanguage, t } = useTranslation();
@@ -129,6 +136,32 @@ export const Header: React.FC<HeaderProps> = ({
             <BarChart3 className="w-4 h-4 text-white" />
             <span className="hidden md:inline">{t.header.analytics}</span>
           </button>
+
+          {authUser ? (
+            <button
+              id="btn-sign-out"
+              type="button"
+              onClick={onSignOut}
+              className="btn-secondary py-1.5 px-3 text-xs text-slate-700"
+              title={`Signed in as ${authUser.name} (${authUser.role})`}
+            >
+              <LogOut className="w-3.5 h-3.5 text-slate-500" />
+              <span className="hidden lg:inline">{authUser.name}</span>
+            </button>
+          ) : (
+            onOpenSignIn && (
+              <button
+                id="btn-open-signin"
+                type="button"
+                onClick={onOpenSignIn}
+                className="btn-secondary py-1.5 px-3 text-xs text-blue-700 border-blue-200"
+                title="Sign in for persistent server encounters & approvals"
+              >
+                <LogIn className="w-3.5 h-3.5 text-blue-600" />
+                <span className="hidden sm:inline">Sign In</span>
+              </button>
+            )
+          )}
         </div>
       </div>
     </header>

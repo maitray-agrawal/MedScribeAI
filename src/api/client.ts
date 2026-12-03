@@ -120,11 +120,26 @@ function buildHeaders(isJson = true, extra?: HeadersInit): HeadersInit {
   return headers;
 }
 
+function resolveApiUrl(url: string): string {
+  const configuredBase = (
+    (typeof import.meta !== 'undefined' &&
+      (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL) ||
+    ''
+  )
+    .trim()
+    .replace(/\/$/, '');
+  if (!configuredBase || !url.startsWith('/')) {
+    return url;
+  }
+  return `${configuredBase}${url}`;
+}
+
 async function requestJson<T>(
   url: string,
   init: RequestInit = {},
   timeoutMs = defaultRequestTimeoutMs
 ): Promise<T> {
+  const targetUrl = resolveApiUrl(url);
   const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData;
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   let timedOut = false;
@@ -138,7 +153,7 @@ async function requestJson<T>(
 
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await fetch(targetUrl, {
       credentials: 'include',
       ...init,
       ...(controller && !init.signal ? { signal: controller.signal } : {}),
@@ -763,6 +778,19 @@ export const apiClient = {
       {
         method: 'PATCH',
         body: JSON.stringify(payload),
+      }
+    );
+    return normalizeVersionRecord(data);
+  },
+
+  async submitForReview(
+    encounterId: string,
+    versionId: string
+  ): Promise<SOAPVersionRecord> {
+    const data = await requestJson<unknown>(
+      `/api/v1/encounters/${encodeURIComponent(encounterId)}/versions/${encodeURIComponent(versionId)}/submit-review`,
+      {
+        method: 'POST',
       }
     );
     return normalizeVersionRecord(data);

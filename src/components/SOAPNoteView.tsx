@@ -12,11 +12,14 @@ import {
   AssessmentSection,
   PlanSection,
   EvidenceTab,
+  IECandidateItem,
 } from './soap-note';
 
 interface SOAPNoteViewProps {
   soapNote?: SOAPNote | null;
   isGenerating?: boolean;
+  isVerifying?: boolean;
+  extractedCandidates?: IECandidateItem[];
   workflowStatus?: EncounterWorkflowStatus;
   version?: number;
   userRole?: UserRole;
@@ -24,6 +27,7 @@ interface SOAPNoteViewProps {
   onOpenPrintPrescription: () => void;
   onOpenFHIR?: () => void;
   onSaveEncounter: () => void;
+  onVerifyClaims?: () => void;
   onSubmitForReview?: () => void;
   onApproveNote?: () => void;
   onRejectNote?: () => void;
@@ -32,6 +36,8 @@ interface SOAPNoteViewProps {
 export const SOAPNoteView: React.FC<SOAPNoteViewProps> = ({
   soapNote,
   isGenerating = false,
+  isVerifying = false,
+  extractedCandidates = [],
   workflowStatus,
   version,
   userRole = 'doctor',
@@ -39,6 +45,7 @@ export const SOAPNoteView: React.FC<SOAPNoteViewProps> = ({
   onOpenPrintPrescription,
   onOpenFHIR,
   onSaveEncounter,
+  onVerifyClaims,
   onSubmitForReview,
   onApproveNote,
   onRejectNote,
@@ -327,7 +334,12 @@ BILLING CODES:
         )}
 
         {(activeTab === 'all' || activeTab === 'evidence') && (
-          <EvidenceTab evidenceSpans={editedNote.evidence_spans} />
+          <EvidenceTab
+            evidenceSpans={editedNote.evidence_spans}
+            extractedCandidates={extractedCandidates}
+            isVerifying={isVerifying}
+            onVerifyClaims={onVerifyClaims}
+          />
         )}
       </div>
     </div>

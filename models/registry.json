@@ -33,6 +33,15 @@
       "notes": "Requires > 512 MB RAM; host on dedicated GPU/CPU inference worker."
     },
     {
+      "id": "vaidhya_asr/whisper_ct2_int8",
+      "stage": "asr",
+      "provider": "ctranslate2_int8_lora_merged",
+      "readiness": "VITAL_REGRESSION_DO_NOT_ENABLE_DEFAULT",
+      "estimated_local_ram_mb": 4110,
+      "render_free_compatible": false,
+      "notes": "Improved dosage extraction (22/26) on Colab CPU synthetic eval but regressed vitals (5/25) with decimal-drop hazard; kept out of default inference."
+    },
+    {
       "id": "ai4bharat/indic-conformer-600m-multilingual",
       "stage": "asr",
       "provider": "huggingface_gated",
@@ -65,10 +74,10 @@
       "id": "clinical_ie_free",
       "stage": "clinical_ie",
       "provider": "xlm_roberta_base",
-      "readiness": "CHECKPOINT_PRESENT_NOT_LOAD_VERIFIED",
+      "readiness": "OOD_QUALITY_GATE_FAILED_DO_NOT_ENABLE_DEFAULT",
       "estimated_local_ram_mb": 1200,
       "render_free_compatible": false,
-      "notes": "Must run on dedicated inference host; deterministic lexical IE fallback runs on Express."
+      "notes": "Colab OOD probe exposed synthetic overfitting (EXP-IE-PROBE); kept disabled by default behind deterministic safety rules and evidence gate."
     },
     {
       "id": "concept_normalizer_free",

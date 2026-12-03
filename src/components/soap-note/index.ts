@@ -4,7 +4,7 @@ export { SubjectiveSection } from './SubjectiveSection';
 export { ObjectiveSection } from './ObjectiveSection';
 export { AssessmentSection } from './AssessmentSection';
 export { PlanSection } from './PlanSection';
-export { EvidenceTab } from './EvidenceTab';
+export { EvidenceTab, type IECandidateItem } from './EvidenceTab';
 export { DocumentationConfidenceBadge } from './DocumentationConfidenceBadge';
 export { FHIRExportModal } from './FHIRExportModal';
 

@@ -10,8 +10,11 @@ import { BillingCodingPanel } from './components/BillingCodingPanel';
 import { PrintPrescriptionModal } from './components/PrintPrescriptionModal';
 import { EncounterHistoryModal } from './components/EncounterHistoryModal';
 import { ClinicAnalyticsModal } from './components/ClinicAnalyticsModal';
+import { AuthModal } from './components/AuthModal';
 import { SAMPLE_SCENARIOS } from './data/sampleScenarios';
 import {
+  AuthSession,
+  AuthUser,
   PatientInfo,
   SOAPNote,
   EncounterRecord,
@@ -21,7 +24,7 @@ import {
 } from './types';
 import { Sparkles, AlertCircle, RotateCcw, HeartPulse, ShieldCheck } from 'lucide-react';
 import { checkDrugInteractions } from './utils/drugInteractionChecker';
-import { FHIRExportModal } from './components/soap-note';
+import { FHIRExportModal, IECandidateItem } from './components/soap-note';
 import { apiClient, ApiError, getAuthToken } from './api/client';
 import { useTranslation } from './i18n';
 
@@ -53,12 +56,17 @@ export default function App() {
   const [asrComparison, setAsrComparison] = useState<TranscriptComparison | null>(null);
   const [isTranscribing, setIsTranscribing] = useState<boolean>(false);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [isVerifying, setIsVerifying] = useState<boolean>(false);
+  const [extractedCandidates, setExtractedCandidates] = useState<IECandidateItem[]>([]);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [lastAudioSubmission, setLastAudioSubmission] = useState<{ base64: string; mimeType: string } | undefined>(undefined);
+  const [lastTranscribePayload, setLastTranscribePayload] = useState<{ file?: File; base64: string; mimeType: string } | undefined>(undefined);
+  const [lastFailedAction, setLastFailedAction] = useState<'generate' | 'transcribe' | null>(null);
 
   // Modals state
-  const [activeModal, setActiveModal] = useState<'history' | 'analytics' | 'print' | 'fhir' | null>(null);
+  const [activeModal, setActiveModal] = useState<'history' | 'analytics' | 'print' | 'fhir' | 'auth' | null>(null);
 
   // Server-backed encounter list (no patient PHI persisted in localStorage)
   const [encounters, setEncounters] = useState<EncounterRecord[]>([]);
@@ -82,6 +90,26 @@ export default function App() {
       mounted = false;
     };
   }, [activeModal]);
+
+  const handleSignInSuccess = async (session: AuthSession) => {
+    setAuthUser(session.user);
+    setUserRole(session.user.role);
+    setStatusNotice(`Signed in as ${session.user.name} (${session.user.role}).`);
+    try {
+      const records = await apiClient.listEncounters();
+      if (Array.isArray(records)) setEncounters(records);
+    } catch {
+      // List refreshes on modal open if needed
+    }
+  };
+
+  const handleSignOut = async () => {
+    await apiClient.logout();
+    setAuthUser(null);
+    setEncounters([]);
+    setActiveEncounterId(undefined);
+    setStatusNotice('Signed out cleanly. In-memory session cleared.');
+  };
 
   // Load a sample scenario
   const handleSelectScenario = (scenarioId: string) => {
@@ -113,17 +141,22 @@ export default function App() {
     setSelectedScenarioId('');
     setSoapNote(null);
     setAsrComparison(null);
+    setExtractedCandidates([]);
     setActiveEncounterId(undefined);
     setWorkflowStatus('draft');
     setErrorMessage(null);
     setStatusNotice(null);
     setLastAudioSubmission(undefined);
+    setLastTranscribePayload(undefined);
+    setLastFailedAction(null);
   };
 
   // Transcribe audio via online ASR service (always sends JSON + base64)
   const handleTranscribeAudioFile = async (payload: { file?: File; base64: string; mimeType: string }) => {
     setIsTranscribing(true);
     setErrorMessage(null);
+    setLastTranscribePayload(payload);
+    setLastFailedAction(null);
     try {
       const result = await apiClient.transcribeAudio({
         encounterId: activeEncounterId,
@@ -135,7 +168,9 @@ export default function App() {
       if (result.rawText) {
         setTranscript(result.rawText);
       }
+      setStatusNotice('Audio transcribed. Please review raw vs. normalized text before generating SOAP draft.');
     } catch (err) {
+      setLastFailedAction('transcribe');
       setErrorMessage(
         err instanceof ApiError
           ? err.message
@@ -146,29 +181,94 @@ export default function App() {
     }
   };
 
+  // Clinical IE Extraction + Evidence Verification against consultation transcript
+  const handleVerifyClaims = async (targetNote = soapNote) => {
+    if (!targetNote || !transcript.trim()) return;
+    setIsVerifying(true);
+    setErrorMessage(null);
+    try {
+      const [ieRes, verifyRes] = await Promise.all([
+        apiClient.extractIE({
+          encounterId: activeEncounterId,
+          transcript,
+          languageCode: asrComparison?.language,
+        }),
+        apiClient.verifyClaims({
+          encounterId: activeEncounterId,
+          transcript,
+          transcriptId: asrComparison?.id,
+          soapNote: targetNote,
+          patientInfo,
+        }),
+      ]);
+
+      const rawCandidates = [
+        ...(Array.isArray(ieRes?.candidates) ? ieRes.candidates : []),
+        ...(Array.isArray(ieRes?.entities) ? ieRes.entities : []),
+      ] as IECandidateItem[];
+      setExtractedCandidates(rawCandidates);
+
+      const serverAlerts = Array.isArray(verifyRes.safetyAlerts)
+        ? verifyRes.safetyAlerts.map((a) => ({
+            type: String(a.alertType ?? a.type ?? 'Clinical Safety'),
+            severity: (a.severity === 'High' || a.severity === 'Medium' || a.severity === 'Low'
+              ? a.severity
+              : 'Medium') as 'High' | 'Medium' | 'Low',
+            message: String(a.message ?? ''),
+          }))
+        : [];
+      const combinedAlerts = [...(targetNote.safety_alerts || [])];
+      serverAlerts.forEach((a) => {
+        if (a.message && !combinedAlerts.some((existing) => existing.message === a.message)) {
+          combinedAlerts.push(a);
+        }
+      });
+
+      setSoapNote({
+        ...targetNote,
+        evidence_spans: verifyRes.evidenceSpans,
+        safety_alerts: combinedAlerts,
+      });
+      setStatusNotice('Clinical extraction and transcript verification completed.');
+    } catch (err) {
+      setErrorMessage(
+        err instanceof ApiError
+          ? err.message
+          : 'Unable to verify claims against transcript right now.'
+      );
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
   // Generate SOAP Draft via online API
   const handleGenerateSOAP = async (audioData?: { base64: string; mimeType: string }) => {
     setIsGenerating(true);
     setErrorMessage(null);
     setStatusNotice(null);
     setSoapNote(null);
+    setExtractedCandidates([]);
     setLastAudioSubmission(audioData);
+    setLastFailedAction(null);
 
     try {
       const generatedData = await apiClient.generateSOAP({
         encounterId: activeEncounterId,
         patientInfo,
         transcript,
+        transcriptId: asrComparison?.id,
         audioBase64: audioData?.base64,
         audioMimeType: audioData?.mimeType,
+        useV1Pipeline: Boolean(getAuthToken()),
       });
 
       const nextStatus: EncounterWorkflowStatus = generatedData.workflow_status || 'draft';
-      setSoapNote({
+      const draftNote: SOAPNote = {
         ...generatedData,
         workflow_status: nextStatus,
         version: generatedData.version ?? 1,
-      });
+      };
+      setSoapNote(draftNote);
       setWorkflowStatus(nextStatus);
       if (generatedData.transcript_comparison) {
         setAsrComparison(generatedData.transcript_comparison);
@@ -181,7 +281,11 @@ export default function App() {
         }
       }, 150);
     } catch (err) {
-      if (err instanceof ApiError && (err.status === 401 || err.status === 403 || err.status === 409 || err.status === 422)) {
+      setLastFailedAction('generate');
+      if (
+        err instanceof ApiError &&
+        (err.status === 401 || err.status === 403 || err.status === 409 || err.status === 413 || err.status === 422 || err.status === 408)
+      ) {
         setErrorMessage(err.message);
       } else {
         setErrorMessage(
@@ -254,8 +358,37 @@ export default function App() {
     }
   };
 
-  const handleSubmitForReview = () => {
+  const handleSubmitForReview = async () => {
     if (!soapNote) return;
+    setErrorMessage(null);
+
+    if (activeEncounterId && soapNote.version_id) {
+      try {
+        const updated = await apiClient.submitForReview(activeEncounterId, soapNote.version_id);
+        setWorkflowStatus('in_review');
+        const nextNote: SOAPNote = {
+          ...soapNote,
+          workflow_status: 'in_review',
+          version: updated.version ?? soapNote.version,
+          version_id: updated.versionId || soapNote.version_id,
+          content_hash: updated.hash || soapNote.content_hash,
+        };
+        setSoapNote(nextNote);
+        setEncounters((prev) =>
+          prev.map((e) =>
+            e.id === activeEncounterId ? { ...e, status: 'in_review', soapNote: nextNote } : e
+          )
+        );
+        setStatusNotice('Encounter draft submitted for clinician review.');
+        return;
+      } catch (err) {
+        setErrorMessage(
+          err instanceof ApiError ? err.message : 'Unable to submit version for review.'
+        );
+        return;
+      }
+    }
+
     setWorkflowStatus('in_review');
     setSoapNote({ ...soapNote, workflow_status: 'in_review' });
     setStatusNotice('Encounter draft submitted for clinician review.');
@@ -278,14 +411,28 @@ export default function App() {
           noteVersionId: soapNote.version_id,
           contentHash: soapNote.content_hash,
         });
-        setWorkflowStatus('approved');
-        setSoapNote({
+        const nextNote: SOAPNote = {
           ...soapNote,
           workflow_status: 'approved',
           version: approvedVersion.version ?? soapNote.version,
           version_id: approvedVersion.versionId || soapNote.version_id,
           content_hash: approvedVersion.hash || soapNote.content_hash,
-        });
+        };
+        setWorkflowStatus('approved');
+        setSoapNote(nextNote);
+        setEncounters((prev) =>
+          prev.map((e) =>
+            e.id === activeEncounterId
+              ? {
+                  ...e,
+                  status: 'approved',
+                  versionId: nextNote.version_id,
+                  contentHash: nextNote.content_hash,
+                  soapNote: nextNote,
+                }
+              : e
+          )
+        );
         setStatusNotice('Clinical note approved and locked as finalized version.');
         return;
       } catch (err) {
@@ -316,11 +463,27 @@ export default function App() {
         return;
       }
       try {
-        await apiClient.rejectEncounter(activeEncounterId, {
+        const rejectedVersion = await apiClient.rejectEncounter(activeEncounterId, {
           reason: 'Returned by reviewing clinician for transcript/claim correction.',
           noteVersionId: soapNote.version_id,
           contentHash: soapNote.content_hash,
         });
+        const nextNote: SOAPNote = {
+          ...soapNote,
+          workflow_status: 'rejected',
+          version: rejectedVersion.version ?? soapNote.version,
+          version_id: rejectedVersion.versionId || soapNote.version_id,
+          content_hash: rejectedVersion.hash || soapNote.content_hash,
+        };
+        setWorkflowStatus('rejected');
+        setSoapNote(nextNote);
+        setEncounters((prev) =>
+          prev.map((e) =>
+            e.id === activeEncounterId ? { ...e, status: 'rejected', soapNote: nextNote } : e
+          )
+        );
+        setStatusNotice('Encounter returned for correction.');
+        return;
       } catch (err) {
         setErrorMessage(
           err instanceof ApiError
@@ -346,21 +509,43 @@ export default function App() {
   };
 
   // Load an existing encounter from server history
-  const handleLoadEncounterFromHistory = (record: EncounterRecord) => {
+  const handleLoadEncounterFromHistory = async (record: EncounterRecord) => {
+    setActiveModal(null);
+    setErrorMessage(null);
+    if (getAuthToken() && record.id) {
+      try {
+        const fresh = await apiClient.getEncounter(record.id);
+        setActiveEncounterId(fresh.id);
+        setPatientInfo(fresh.patientInfo);
+        setTranscript(fresh.transcript);
+        setSoapNote(fresh.soapNote);
+        setWorkflowStatus(fresh.soapNote?.workflow_status || (fresh.status as EncounterWorkflowStatus) || 'draft');
+        return;
+      } catch {
+        // Fallback to list record if fetch fails
+      }
+    }
     setActiveEncounterId(record.id);
     setPatientInfo(record.patientInfo);
     setTranscript(record.transcript);
     setSoapNote(record.soapNote);
     setWorkflowStatus(record.soapNote?.workflow_status || (record.status as EncounterWorkflowStatus) || 'draft');
-    setActiveModal(null);
   };
 
-  // Delete an encounter from server history
+  // Delete an encounter from server history (never swallow governance 409 errors)
   const handleDeleteEncounter = async (id: string) => {
-    try {
-      await apiClient.deleteEncounter(id);
-    } catch {
-      // Allow clearing from active view if unauthenticated
+    setErrorMessage(null);
+    if (getAuthToken()) {
+      try {
+        await apiClient.deleteEncounter(id);
+      } catch (err) {
+        if (err instanceof ApiError) {
+          setErrorMessage(err.message);
+          return;
+        }
+        setErrorMessage('Unable to delete encounter on server.');
+        return;
+      }
     }
     setEncounters((prev) => prev.filter((e) => e.id !== id));
   };
@@ -384,6 +569,9 @@ export default function App() {
           handleSelectScenario(SAMPLE_SCENARIOS[0].id);
         }}
         onNavigateToLanding={() => setCurrentView('landing')}
+        onOpenSignIn={() => setActiveModal('auth')}
+        onSignOut={handleSignOut}
+        authUser={authUser}
         totalEncountersCount={encounters.length}
         safetyAlertsCount={soapNote?.safety_alerts?.length || 0}
       />
@@ -453,8 +641,14 @@ export default function App() {
               <button
                 id="btn-retry-generate"
                 type="button"
-                disabled={isGenerating}
-                onClick={() => handleGenerateSOAP(lastAudioSubmission)}
+                disabled={isGenerating || isTranscribing}
+                onClick={() => {
+                  if (lastFailedAction === 'transcribe' && lastTranscribePayload) {
+                    void handleTranscribeAudioFile(lastTranscribePayload);
+                  } else {
+                    void handleGenerateSOAP(lastAudioSubmission);
+                  }
+                }}
                 className="inline-flex items-center space-x-1.5 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-bold px-3 py-1.5 rounded-xl transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -525,6 +719,8 @@ export default function App() {
             <SOAPNoteView
               soapNote={soapNote}
               isGenerating={isGenerating}
+              isVerifying={isVerifying}
+              extractedCandidates={extractedCandidates}
               workflowStatus={workflowStatus}
               version={soapNote?.version}
               userRole={userRole}
@@ -532,6 +728,7 @@ export default function App() {
               onOpenPrintPrescription={() => setActiveModal('print')}
               onOpenFHIR={handleOpenFHIR}
               onSaveEncounter={handleSaveEncounter}
+              onVerifyClaims={() => void handleVerifyClaims()}
               onSubmitForReview={handleSubmitForReview}
               onApproveNote={handleApproveNote}
               onRejectNote={handleRejectNote}
@@ -606,6 +803,14 @@ export default function App() {
           <ClinicAnalyticsModal
             key="analytics-modal"
             encounters={encounters}
+            onClose={() => setActiveModal(null)}
+          />
+        )}
+
+        {activeModal === 'auth' && (
+          <AuthModal
+            key="auth-modal"
+            onSuccess={handleSignInSuccess}
             onClose={() => setActiveModal(null)}
           />
         )}

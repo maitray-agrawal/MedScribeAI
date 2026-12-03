@@ -368,6 +368,13 @@ describe('Phase E Runtime HTTP E2E Workflow (Express + MemoryClinicalStore + Rea
     expect(auditData.logs.some((l) => l.action === 'note.approved')).toBe(true);
     expect(auditData.logs.some((l) => l.action === 'note.rejected')).toBe(true);
 
+    // Deleting an encounter that has immutable recorded transcripts fails 409 STALE_VERSION cleanly
+    const delWithTranscript = await fetch(`${baseUrl}/api/v1/encounters/${encAudio.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${docToken}` },
+    });
+    expect(delWithTranscript.status).toBe(409);
+
     // 7. Simulated API process restart against shared store preserves encounter + approved version
     await new Promise<void>((resolve) => server.close(() => resolve()));
     const restarted = await createRuntimeServer(store);

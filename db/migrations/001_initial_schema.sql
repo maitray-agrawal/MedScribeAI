@@ -5,7 +5,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- 1. Organizations (Multi-tenant root)
 CREATE TABLE IF NOT EXISTS organizations (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
   name TEXT NOT NULL,
   plan_tier TEXT NOT NULL DEFAULT 'standard',
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended')),
@@ -15,8 +15,8 @@ CREATE TABLE IF NOT EXISTS organizations (
 
 -- 2. Clinics (Tenant boundary)
 CREATE TABLE IF NOT EXISTS clinics (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE RESTRICT,
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE RESTRICT,
   name TEXT NOT NULL,
   address TEXT,
   prescription_header JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -29,8 +29,8 @@ CREATE INDEX IF NOT EXISTS idx_clinics_organization_id ON clinics(organization_i
 
 -- 3. Users (Server-authoritative RBAC)
 CREATE TABLE IF NOT EXISTS users (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  clinic_id UUID NOT NULL REFERENCES clinics(id) ON DELETE RESTRICT,
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  clinic_id TEXT NOT NULL REFERENCES clinics(id) ON DELETE RESTRICT,
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('super_admin', 'clinic_admin', 'doctor', 'receptionist', 'patient')),
@@ -44,11 +44,20 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE INDEX IF NOT EXISTS idx_users_clinic_id ON users(clinic_id);
 CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
 
+-- 3b. Revoked Auth Tokens (Persistent logout/revocation tracking across instances)
+CREATE TABLE IF NOT EXISTS revoked_tokens (
+  token_id TEXT PRIMARY KEY,
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_revoked_tokens_expires_at ON revoked_tokens(expires_at);
+
 -- 4. Patients
 CREATE TABLE IF NOT EXISTS patients (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  clinic_id UUID NOT NULL REFERENCES clinics(id) ON DELETE RESTRICT,
-  user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  clinic_id TEXT NOT NULL REFERENCES clinics(id) ON DELETE RESTRICT,
+  user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
   mrn TEXT,
   full_name TEXT NOT NULL,
   dob_or_age TEXT NOT NULL,
@@ -65,14 +74,14 @@ CREATE INDEX IF NOT EXISTS idx_patients_clinic_id ON patients(clinic_id);
 
 -- 5. Encounters
 CREATE TABLE IF NOT EXISTS encounters (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  clinic_id UUID NOT NULL REFERENCES clinics(id) ON DELETE RESTRICT,
-  patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE RESTRICT,
-  created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  attending_doctor_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  clinic_id TEXT NOT NULL REFERENCES clinics(id) ON DELETE RESTRICT,
+  patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE RESTRICT,
+  created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  attending_doctor_id TEXT REFERENCES users(id) ON DELETE SET NULL,
   encounter_type TEXT NOT NULL DEFAULT 'Primary Care Consultation',
   status TEXT NOT NULL DEFAULT 'intake' CHECK (status IN ('intake', 'draft', 'in_review', 'approved')),
-  current_version_id UUID,
+  current_version_id TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -83,8 +92,8 @@ CREATE INDEX IF NOT EXISTS idx_encounters_status ON encounters(status);
 
 -- 6. Audio Assets (Object storage references; never raw audio blobs in DB)
 CREATE TABLE IF NOT EXISTS audio_assets (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  encounter_id UUID NOT NULL REFERENCES encounters(id) ON DELETE CASCADE,
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  encounter_id TEXT NOT NULL REFERENCES encounters(id) ON DELETE CASCADE,
   storage_key TEXT NOT NULL,
   mime_type TEXT NOT NULL,
   size_bytes BIGINT NOT NULL CHECK (size_bytes > 0),
@@ -97,9 +106,9 @@ CREATE INDEX IF NOT EXISTS idx_audio_assets_encounter_id ON audio_assets(encount
 
 -- 7. Transcripts (Immutable transcript_vN with raw & normalized text)
 CREATE TABLE IF NOT EXISTS transcripts (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  encounter_id UUID NOT NULL REFERENCES encounters(id) ON DELETE CASCADE,
-  audio_asset_id UUID REFERENCES audio_assets(id) ON DELETE SET NULL,
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  encounter_id TEXT NOT NULL REFERENCES encounters(id) ON DELETE CASCADE,
+  audio_asset_id TEXT REFERENCES audio_assets(id) ON DELETE SET NULL,
   version_number INTEGER NOT NULL CHECK (version_number >= 1),
   source_type TEXT NOT NULL CHECK (source_type IN ('manual', 'asr')),
   language_code TEXT NOT NULL DEFAULT 'en',
@@ -113,22 +122,22 @@ CREATE INDEX IF NOT EXISTS idx_transcripts_encounter_id ON transcripts(encounter
 
 -- 8. SOAP Note Versions (Append-only once status = 'approved')
 CREATE TABLE IF NOT EXISTS soap_note_versions (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  encounter_id UUID NOT NULL REFERENCES encounters(id) ON DELETE CASCADE,
-  transcript_id UUID REFERENCES transcripts(id) ON DELETE SET NULL,
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  encounter_id TEXT NOT NULL REFERENCES encounters(id) ON DELETE CASCADE,
+  transcript_id TEXT REFERENCES transcripts(id) ON DELETE SET NULL,
   version_number INTEGER NOT NULL CHECK (version_number >= 1),
   status TEXT NOT NULL CHECK (status IN ('ai_draft', 'draft', 'in_review', 'approved', 'rejected', 'superseded')),
   soap_payload JSONB NOT NULL,
   documentation_confidence JSONB,
   content_sha256 TEXT,
-  approved_by UUID REFERENCES users(id) ON DELETE RESTRICT,
+  approved_by TEXT REFERENCES users(id) ON DELETE RESTRICT,
   approved_at TIMESTAMPTZ,
-  rejected_by UUID REFERENCES users(id) ON DELETE RESTRICT,
+  rejected_by TEXT REFERENCES users(id) ON DELETE RESTRICT,
   rejected_at TIMESTAMPTZ,
   rejection_reason TEXT,
-  parent_version_id UUID REFERENCES soap_note_versions(id) ON DELETE SET NULL,
+  parent_version_id TEXT REFERENCES soap_note_versions(id) ON DELETE SET NULL,
   provenance TEXT NOT NULL DEFAULT 'ai_extracted' CHECK (provenance IN ('ai_extracted', 'clinician_edited')),
-  created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (encounter_id, version_number),
   CONSTRAINT chk_approved_fields_required CHECK (
@@ -164,9 +173,9 @@ CREATE TRIGGER trg_prevent_approved_soap_note_mutation
 
 -- 9. Clinical Evidence Spans (3-way verification & provenance)
 CREATE TABLE IF NOT EXISTS clinical_evidence_spans (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  soap_version_id UUID NOT NULL REFERENCES soap_note_versions(id) ON DELETE CASCADE,
-  transcript_id UUID NOT NULL REFERENCES transcripts(id) ON DELETE CASCADE,
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  soap_version_id TEXT NOT NULL REFERENCES soap_note_versions(id) ON DELETE CASCADE,
+  transcript_id TEXT NOT NULL REFERENCES transcripts(id) ON DELETE CASCADE,
   section TEXT NOT NULL CHECK (section IN ('S', 'O', 'A', 'P')),
   claim_path TEXT NOT NULL,
   claim_text TEXT NOT NULL,
@@ -185,13 +194,13 @@ CREATE INDEX IF NOT EXISTS idx_evidence_spans_transcript_id ON clinical_evidence
 
 -- 10. Safety Alerts
 CREATE TABLE IF NOT EXISTS safety_alerts (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  soap_version_id UUID NOT NULL REFERENCES soap_note_versions(id) ON DELETE CASCADE,
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  soap_version_id TEXT NOT NULL REFERENCES soap_note_versions(id) ON DELETE CASCADE,
   alert_type TEXT NOT NULL,
   severity TEXT NOT NULL CHECK (severity IN ('High', 'Medium', 'Low')),
   message TEXT NOT NULL,
   acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
-  acknowledged_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  acknowledged_by TEXT REFERENCES users(id) ON DELETE SET NULL,
   acknowledged_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -200,14 +209,15 @@ CREATE INDEX IF NOT EXISTS idx_safety_alerts_soap_version_id ON safety_alerts(so
 
 -- 11. Billing Suggestions (Editable, Doctor-confirmed)
 CREATE TABLE IF NOT EXISTS billing_suggestions (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  soap_version_id UUID NOT NULL REFERENCES soap_note_versions(id) ON DELETE CASCADE,
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  soap_version_id TEXT NOT NULL REFERENCES soap_note_versions(id) ON DELETE CASCADE,
   code_type TEXT NOT NULL CHECK (code_type IN ('ICD-10', 'CPT')),
   code TEXT NOT NULL,
   description TEXT NOT NULL,
   confidence TEXT,
   rationale TEXT,
   is_confirmed_by_doctor BOOLEAN NOT NULL DEFAULT FALSE,
+  label TEXT NOT NULL DEFAULT 'AI Suggestion - Verify before billing',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -215,8 +225,8 @@ CREATE INDEX IF NOT EXISTS idx_billing_suggestions_soap_version_id ON billing_su
 
 -- 12. Model Runs (Pipeline telemetry & traceability)
 CREATE TABLE IF NOT EXISTS model_runs (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  encounter_id UUID NOT NULL REFERENCES encounters(id) ON DELETE CASCADE,
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  encounter_id TEXT NOT NULL REFERENCES encounters(id) ON DELETE CASCADE,
   stage TEXT NOT NULL,
   adapter_name TEXT NOT NULL,
   model_id TEXT NOT NULL,
@@ -231,9 +241,9 @@ CREATE INDEX IF NOT EXISTS idx_model_runs_encounter_id ON model_runs(encounter_i
 
 -- 13. Audit Logs (Append-only security & clinical audit trail)
 CREATE TABLE IF NOT EXISTS audit_logs (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  clinic_id UUID NOT NULL REFERENCES clinics(id) ON DELETE RESTRICT,
-  actor_user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  clinic_id TEXT NOT NULL REFERENCES clinics(id) ON DELETE RESTRICT,
+  actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   actor_role TEXT NOT NULL,
   action TEXT NOT NULL,
   resource_type TEXT NOT NULL,

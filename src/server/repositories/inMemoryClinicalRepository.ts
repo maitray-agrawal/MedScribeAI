@@ -1,5 +1,5 @@
 import { hashPassword } from '../middleware/auth';
-import { ImmutableNoteVersionError } from '../middleware/errorHandler';
+import { HttpError, ImmutableNoteVersionError } from '../middleware/errorHandler';
 import type {
   AuditLogRecord,
   AudioAssetRecord,
@@ -19,6 +19,7 @@ import type {
 import type { ClinicalRepository } from './clinicalRepository';
 
 export class InMemoryClinicalRepository implements ClinicalRepository {
+  public readonly storageBackend = 'memory' as const;
   private readonly organizations = new Map<string, Organization>();
   private readonly clinics = new Map<string, Clinic>();
   private readonly users = new Map<string, UserRecord>();
@@ -96,6 +97,14 @@ export class InMemoryClinicalRepository implements ClinicalRepository {
     }
   }
 
+  async verifyConnection(): Promise<void> {
+    // In-memory store requires no external connection
+  }
+
+  async close(): Promise<void> {
+    // In-memory store holds no sockets or external pools
+  }
+
   async revokeToken(tokenId: string, expiresAtIso: string): Promise<void> {
     this.revokedTokens.set(tokenId, expiresAtIso);
   }
@@ -132,9 +141,11 @@ export class InMemoryClinicalRepository implements ClinicalRepository {
     return null;
   }
 
-  async findUserById(userId: string): Promise<UserRecord | null> {
+  async findUserById(userId: string, clinicId?: string): Promise<UserRecord | null> {
     const u = this.users.get(userId);
-    return u ? { ...u } : null;
+    if (!u) return null;
+    if (clinicId && u.clinicId !== clinicId) return null;
+    return { ...u };
   }
 
   async listUsersByClinic(clinicId: string): Promise<UserRecord[]> {
@@ -150,10 +161,12 @@ export class InMemoryClinicalRepository implements ClinicalRepository {
 
   async updateUser(
     userId: string,
-    patch: Partial<Pick<UserRecord, 'role' | 'fullName' | 'credentials' | 'isActive'>>
+    patch: Partial<Pick<UserRecord, 'role' | 'fullName' | 'credentials' | 'isActive'>>,
+    clinicId?: string
   ): Promise<UserRecord | null> {
     const cur = this.users.get(userId);
     if (!cur) return null;
+    if (clinicId && cur.clinicId !== clinicId) return null;
     const updated: UserRecord = { ...cur, ...patch, updatedAt: new Date().toISOString() };
     this.users.set(userId, updated);
     return { ...updated };
@@ -167,9 +180,11 @@ export class InMemoryClinicalRepository implements ClinicalRepository {
       .map((p) => ({ ...p }));
   }
 
-  async findPatientById(patientId: string): Promise<PatientRecord | null> {
+  async findPatientById(patientId: string, clinicId?: string): Promise<PatientRecord | null> {
     const p = this.patients.get(patientId);
-    return p ? { ...p } : null;
+    if (!p) return null;
+    if (clinicId && p.clinicId !== clinicId) return null;
+    return { ...p };
   }
 
   async createPatient(patient: PatientRecord): Promise<PatientRecord> {
@@ -184,10 +199,12 @@ export class InMemoryClinicalRepository implements ClinicalRepository {
         PatientRecord,
         'fullName' | 'dobOrAge' | 'sex' | 'medicalHistory' | 'currentMedications' | 'knownAllergies'
       >
-    >
+    >,
+    clinicId?: string
   ): Promise<PatientRecord | null> {
     const cur = this.patients.get(patientId);
     if (!cur) return null;
+    if (clinicId && cur.clinicId !== clinicId) return null;
     const updated: PatientRecord = { ...cur, ...patch, updatedAt: new Date().toISOString() };
     this.patients.set(patientId, updated);
     return { ...updated };
@@ -205,22 +222,30 @@ export class InMemoryClinicalRepository implements ClinicalRepository {
       .map((e) => ({ ...e }));
   }
 
-  async findEncounterById(encounterId: string): Promise<EncounterRecordV1 | null> {
+  async findEncounterById(encounterId: string, clinicId?: string): Promise<EncounterRecordV1 | null> {
     const e = this.encounters.get(encounterId);
-    return e ? { ...e } : null;
+    if (!e) return null;
+    if (clinicId && e.clinicId !== clinicId) return null;
+    return { ...e };
   }
 
   async createEncounter(encounter: EncounterRecordV1): Promise<EncounterRecordV1> {
+    const patient = this.patients.get(encounter.patientId);
+    if (patient && patient.clinicId !== encounter.clinicId) {
+      throw new HttpError(403, 'CROSS_CLINIC_FORBIDDEN', 'Patient belongs to a different clinic.');
+    }
     this.encounters.set(encounter.id, { ...encounter });
     return { ...encounter };
   }
 
   async updateEncounter(
     encounterId: string,
-    patch: Partial<Pick<EncounterRecordV1, 'status' | 'currentVersionId' | 'attendingDoctorId'>>
+    patch: Partial<Pick<EncounterRecordV1, 'status' | 'currentVersionId' | 'attendingDoctorId'>>,
+    clinicId?: string
   ): Promise<EncounterRecordV1 | null> {
     const cur = this.encounters.get(encounterId);
     if (!cur) return null;
+    if (clinicId && cur.clinicId !== clinicId) return null;
     const updated: EncounterRecordV1 = { ...cur, ...patch, updatedAt: new Date().toISOString() };
     this.encounters.set(encounterId, updated);
     return { ...updated };
@@ -231,12 +256,21 @@ export class InMemoryClinicalRepository implements ClinicalRepository {
     return { ...asset };
   }
 
-  async findAudioAssetById(assetId: string): Promise<AudioAssetRecord | null> {
+  async findAudioAssetById(assetId: string, clinicId?: string): Promise<AudioAssetRecord | null> {
     const a = this.audioAssets.get(assetId);
-    return a ? { ...a } : null;
+    if (!a) return null;
+    if (clinicId) {
+      const enc = this.encounters.get(a.encounterId);
+      if (!enc || enc.clinicId !== clinicId) return null;
+    }
+    return { ...a };
   }
 
-  async listAudioAssetsByEncounter(encounterId: string): Promise<AudioAssetRecord[]> {
+  async listAudioAssetsByEncounter(encounterId: string, clinicId?: string): Promise<AudioAssetRecord[]> {
+    if (clinicId) {
+      const enc = this.encounters.get(encounterId);
+      if (!enc || enc.clinicId !== clinicId) return [];
+    }
     return Array.from(this.audioAssets.values())
       .filter((a) => a.encounterId === encounterId)
       .map((a) => ({ ...a }));
@@ -247,31 +281,58 @@ export class InMemoryClinicalRepository implements ClinicalRepository {
     return { ...transcript };
   }
 
-  async findTranscriptById(transcriptId: string): Promise<TranscriptRecord | null> {
+  async findTranscriptById(transcriptId: string, clinicId?: string): Promise<TranscriptRecord | null> {
     const t = this.transcripts.get(transcriptId);
-    return t ? { ...t } : null;
+    if (!t) return null;
+    if (clinicId) {
+      const enc = this.encounters.get(t.encounterId);
+      if (!enc || enc.clinicId !== clinicId) return null;
+    }
+    return { ...t };
   }
 
-  async listTranscriptsByEncounter(encounterId: string): Promise<TranscriptRecord[]> {
+  async listTranscriptsByEncounter(encounterId: string, clinicId?: string): Promise<TranscriptRecord[]> {
+    if (clinicId) {
+      const enc = this.encounters.get(encounterId);
+      if (!enc || enc.clinicId !== clinicId) return [];
+    }
     return Array.from(this.transcripts.values())
       .filter((t) => t.encounterId === encounterId)
       .sort((a, b) => a.versionNumber - b.versionNumber)
       .map((t) => ({ ...t }));
   }
 
-  async listVersionsByEncounter(encounterId: string): Promise<SoapNoteVersionRecord[]> {
+  async listVersionsByEncounter(encounterId: string, clinicId?: string): Promise<SoapNoteVersionRecord[]> {
+    if (clinicId) {
+      const enc = this.encounters.get(encounterId);
+      if (!enc || enc.clinicId !== clinicId) return [];
+    }
     return Array.from(this.versions.values())
       .filter((v) => v.encounterId === encounterId)
       .sort((a, b) => a.versionNumber - b.versionNumber)
       .map((v) => structuredClone(v));
   }
 
-  async findVersionById(versionId: string): Promise<SoapNoteVersionRecord | null> {
+  async findVersionById(versionId: string, clinicId?: string): Promise<SoapNoteVersionRecord | null> {
     const v = this.versions.get(versionId);
-    return v ? structuredClone(v) : null;
+    if (!v) return null;
+    if (clinicId) {
+      const enc = this.encounters.get(v.encounterId);
+      if (!enc || enc.clinicId !== clinicId) return null;
+    }
+    return structuredClone(v);
   }
 
   async createNoteVersion(version: SoapNoteVersionRecord): Promise<SoapNoteVersionRecord> {
+    for (const existing of this.versions.values()) {
+      if (existing.encounterId === version.encounterId && existing.versionNumber === version.versionNumber) {
+        throw new HttpError(
+          409,
+          'CONCURRENT_VERSION_CONFLICT',
+          'Concurrent note version conflict detected; reload the latest version and retry.'
+        );
+      }
+    }
     const cloned = structuredClone(version);
     this.versions.set(version.id, cloned);
     return structuredClone(cloned);
@@ -293,11 +354,18 @@ export class InMemoryClinicalRepository implements ClinicalRepository {
         | 'rejectionReason'
         | 'provenance'
       >
-    >
+    >,
+    clinicId?: string
   ): Promise<SoapNoteVersionRecord> {
     const cur = this.versions.get(versionId);
     if (!cur) {
-      throw new Error(`Note version not found: ${versionId}`);
+      throw new HttpError(404, 'VERSION_NOT_FOUND', 'Note version not found.');
+    }
+    if (clinicId) {
+      const enc = this.encounters.get(cur.encounterId);
+      if (!enc || enc.clinicId !== clinicId) {
+        throw new HttpError(404, 'VERSION_NOT_FOUND', 'Note version not found.');
+      }
     }
     if (cur.status === 'approved') {
       throw new ImmutableNoteVersionError();
@@ -311,7 +379,12 @@ export class InMemoryClinicalRepository implements ClinicalRepository {
     this.evidenceSpans.set(versionId, spans.map((s) => ({ ...s })));
   }
 
-  async listEvidenceSpans(versionId: string): Promise<ClinicalEvidenceSpanRecord[]> {
+  async listEvidenceSpans(versionId: string, clinicId?: string): Promise<ClinicalEvidenceSpanRecord[]> {
+    if (clinicId) {
+      const ver = this.versions.get(versionId);
+      const enc = ver ? this.encounters.get(ver.encounterId) : undefined;
+      if (!enc || enc.clinicId !== clinicId) return [];
+    }
     return (this.evidenceSpans.get(versionId) || []).map((s) => ({ ...s }));
   }
 
@@ -319,7 +392,12 @@ export class InMemoryClinicalRepository implements ClinicalRepository {
     this.safetyAlerts.set(versionId, alerts.map((a) => ({ ...a })));
   }
 
-  async listSafetyAlerts(versionId: string): Promise<SafetyAlertRecord[]> {
+  async listSafetyAlerts(versionId: string, clinicId?: string): Promise<SafetyAlertRecord[]> {
+    if (clinicId) {
+      const ver = this.versions.get(versionId);
+      const enc = ver ? this.encounters.get(ver.encounterId) : undefined;
+      if (!enc || enc.clinicId !== clinicId) return [];
+    }
     return (this.safetyAlerts.get(versionId) || []).map((a) => ({ ...a }));
   }
 
@@ -327,7 +405,12 @@ export class InMemoryClinicalRepository implements ClinicalRepository {
     this.billingSuggestions.set(versionId, items.map((i) => ({ ...i })));
   }
 
-  async listBillingSuggestions(versionId: string): Promise<BillingSuggestionRecord[]> {
+  async listBillingSuggestions(versionId: string, clinicId?: string): Promise<BillingSuggestionRecord[]> {
+    if (clinicId) {
+      const ver = this.versions.get(versionId);
+      const enc = ver ? this.encounters.get(ver.encounterId) : undefined;
+      if (!enc || enc.clinicId !== clinicId) return [];
+    }
     return (this.billingSuggestions.get(versionId) || []).map((i) => ({ ...i }));
   }
 
@@ -338,7 +421,11 @@ export class InMemoryClinicalRepository implements ClinicalRepository {
     return { ...run };
   }
 
-  async listModelRunsByEncounter(encounterId: string): Promise<ModelRunRecord[]> {
+  async listModelRunsByEncounter(encounterId: string, clinicId?: string): Promise<ModelRunRecord[]> {
+    if (clinicId) {
+      const enc = this.encounters.get(encounterId);
+      if (!enc || enc.clinicId !== clinicId) return [];
+    }
     return (this.modelRuns.get(encounterId) || []).map((r) => ({ ...r }));
   }
 

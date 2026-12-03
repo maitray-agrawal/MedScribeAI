@@ -15,6 +15,10 @@ import type {
 } from '../types';
 
 export interface ClinicalRepository {
+  readonly storageBackend?: 'postgres' | 'memory';
+  verifyConnection?(): Promise<void>;
+  close?(): Promise<void>;
+
   // Auth tokens
   revokeToken(tokenId: string, expiresAtIso: string): Promise<void>;
   isTokenRevoked(tokenId: string): Promise<boolean>;
@@ -26,17 +30,18 @@ export interface ClinicalRepository {
     patch: Partial<Pick<Clinic, 'name' | 'address' | 'prescriptionHeader'>>
   ): Promise<Clinic | null>;
   findUserByEmail(email: string): Promise<UserRecord | null>;
-  findUserById(userId: string): Promise<UserRecord | null>;
+  findUserById(userId: string, clinicId?: string): Promise<UserRecord | null>;
   listUsersByClinic(clinicId: string): Promise<UserRecord[]>;
   createUser(user: UserRecord): Promise<UserRecord>;
   updateUser(
     userId: string,
-    patch: Partial<Pick<UserRecord, 'role' | 'fullName' | 'credentials' | 'isActive'>>
+    patch: Partial<Pick<UserRecord, 'role' | 'fullName' | 'credentials' | 'isActive'>>,
+    clinicId?: string
   ): Promise<UserRecord | null>;
 
   // Patients
   listPatientsByClinic(clinicId: string, search?: string): Promise<PatientRecord[]>;
-  findPatientById(patientId: string): Promise<PatientRecord | null>;
+  findPatientById(patientId: string, clinicId?: string): Promise<PatientRecord | null>;
   createPatient(patient: PatientRecord): Promise<PatientRecord>;
   updatePatient(
     patientId: string,
@@ -45,7 +50,8 @@ export interface ClinicalRepository {
         PatientRecord,
         'fullName' | 'dobOrAge' | 'sex' | 'medicalHistory' | 'currentMedications' | 'knownAllergies'
       >
-    >
+    >,
+    clinicId?: string
   ): Promise<PatientRecord | null>;
 
   // Encounters & Pipeline Assets
@@ -53,24 +59,25 @@ export interface ClinicalRepository {
     clinicId: string,
     filters?: { patientId?: string; status?: EncounterStatus }
   ): Promise<EncounterRecordV1[]>;
-  findEncounterById(encounterId: string): Promise<EncounterRecordV1 | null>;
+  findEncounterById(encounterId: string, clinicId?: string): Promise<EncounterRecordV1 | null>;
   createEncounter(encounter: EncounterRecordV1): Promise<EncounterRecordV1>;
   updateEncounter(
     encounterId: string,
-    patch: Partial<Pick<EncounterRecordV1, 'status' | 'currentVersionId' | 'attendingDoctorId'>>
+    patch: Partial<Pick<EncounterRecordV1, 'status' | 'currentVersionId' | 'attendingDoctorId'>>,
+    clinicId?: string
   ): Promise<EncounterRecordV1 | null>;
 
   createAudioAsset(asset: AudioAssetRecord): Promise<AudioAssetRecord>;
-  findAudioAssetById(assetId: string): Promise<AudioAssetRecord | null>;
-  listAudioAssetsByEncounter(encounterId: string): Promise<AudioAssetRecord[]>;
+  findAudioAssetById(assetId: string, clinicId?: string): Promise<AudioAssetRecord | null>;
+  listAudioAssetsByEncounter(encounterId: string, clinicId?: string): Promise<AudioAssetRecord[]>;
 
   createTranscript(transcript: TranscriptRecord): Promise<TranscriptRecord>;
-  findTranscriptById(transcriptId: string): Promise<TranscriptRecord | null>;
-  listTranscriptsByEncounter(encounterId: string): Promise<TranscriptRecord[]>;
+  findTranscriptById(transcriptId: string, clinicId?: string): Promise<TranscriptRecord | null>;
+  listTranscriptsByEncounter(encounterId: string, clinicId?: string): Promise<TranscriptRecord[]>;
 
   // Immutable Note Versioning
-  listVersionsByEncounter(encounterId: string): Promise<SoapNoteVersionRecord[]>;
-  findVersionById(versionId: string): Promise<SoapNoteVersionRecord | null>;
+  listVersionsByEncounter(encounterId: string, clinicId?: string): Promise<SoapNoteVersionRecord[]>;
+  findVersionById(versionId: string, clinicId?: string): Promise<SoapNoteVersionRecord | null>;
   createNoteVersion(version: SoapNoteVersionRecord): Promise<SoapNoteVersionRecord>;
   updateNoteVersion(
     versionId: string,
@@ -88,21 +95,22 @@ export interface ClinicalRepository {
         | 'rejectionReason'
         | 'provenance'
       >
-    >
+    >,
+    clinicId?: string
   ): Promise<SoapNoteVersionRecord>;
 
   // Grounded Evidence, Safety Alerts, Billing, Model Runs, Audit Logs
   replaceEvidenceSpans(versionId: string, spans: ClinicalEvidenceSpanRecord[]): Promise<void>;
-  listEvidenceSpans(versionId: string): Promise<ClinicalEvidenceSpanRecord[]>;
+  listEvidenceSpans(versionId: string, clinicId?: string): Promise<ClinicalEvidenceSpanRecord[]>;
 
   replaceSafetyAlerts(versionId: string, alerts: SafetyAlertRecord[]): Promise<void>;
-  listSafetyAlerts(versionId: string): Promise<SafetyAlertRecord[]>;
+  listSafetyAlerts(versionId: string, clinicId?: string): Promise<SafetyAlertRecord[]>;
 
   replaceBillingSuggestions(versionId: string, items: BillingSuggestionRecord[]): Promise<void>;
-  listBillingSuggestions(versionId: string): Promise<BillingSuggestionRecord[]>;
+  listBillingSuggestions(versionId: string, clinicId?: string): Promise<BillingSuggestionRecord[]>;
 
   createModelRun(run: ModelRunRecord): Promise<ModelRunRecord>;
-  listModelRunsByEncounter(encounterId: string): Promise<ModelRunRecord[]>;
+  listModelRunsByEncounter(encounterId: string, clinicId?: string): Promise<ModelRunRecord[]>;
 
   appendAuditLog(entry: AuditLogRecord): Promise<AuditLogRecord>;
   listAuditLogsByClinic(clinicId: string, limit?: number): Promise<AuditLogRecord[]>;
